@@ -35,6 +35,14 @@
 .dark #app .text-rose-900{color:#FDA4AF}
 .dark #app .text-crimson{color:#FB7185}
 .dark #app .border-crimson{border-color:#FB7185}
+.tbl-axis-hit{background:#FEF3C7!important;color:#78350F!important;font-weight:700}
+.tbl-cell-hit{background:#F59E0B!important;color:#0F172A!important;font-weight:800;box-shadow:inset 0 0 0 2px #FDE68A}
+.tbl-norm{background:#CCFBF1!important;color:#0F766E!important}
+.dark .tbl-axis-hit{background:#452C06!important;color:#FDE68A!important}
+.dark .tbl-cell-hit{background:#D97706!important;color:#FFFFFF!important;box-shadow:inset 0 0 0 2px #FEF08A}
+.dark .tbl-norm{background:#0F3A36!important;color:#99F6E4!important}
+.lg-chip{display:inline-flex;align-items:center;gap:.35rem;padding:.15rem .5rem;border-radius:9999px;font-size:11px;font-weight:700;line-height:1.3}
+.lg-dot{width:.55rem;height:.55rem;border-radius:9999px;flex:none}
 .pf{border-bottom:1px solid #000;width:100%;padding:2px 0;background:transparent;outline:0}
 @media print{
  body>*:not(#modal){display:none!important}
@@ -367,9 +375,20 @@ const M=[
  adv:[{k:'tgt',l:'Default Target PCO₂',u:'mmHg',v:'40.0',st:'0.1'},{k:'nlo',l:'PaCO₂ Normal minimum',u:'mmHg',v:'35.0',st:'0.1'},{k:'nhi',l:'PaCO₂ Normal maksimum',u:'mmHg',v:'45.0',st:'0.1'},{k:'kt',l:'Koefisien koreksi suhu pH-stat (Nunn)',v:0.0185},{k:'rmin',l:'Matriks: Actual PCO₂ min',u:'mmHg',v:'25.0',st:'0.1'},{k:'rmax',l:'Matriks: Actual PCO₂ max',u:'mmHg',v:'65.0',st:'0.1'},{k:'rs',l:'Matriks: Actual PCO₂ step',u:'mmHg',v:'5.0',st:'0.1'},{k:'cmin',l:'Matriks: Target PCO₂ min',u:'mmHg',v:'30.0',st:'0.1'},{k:'cmax',l:'Matriks: Target PCO₂ max',u:'mmHg',v:'50.0',st:'0.1'},{k:'cs',l:'Matriks: Target PCO₂ step',u:'mmHg',v:'5.0',st:'0.1'}],
  calc:(i,c)=>{const ps=i.m==='ph';if(ps&&!(i.tp>0))throw Error('Mode pH-stat: isi Suhu Pasien (°C).');
   const f=ps?Math.pow(10,c.kt*(37-i.tp)):1,des=isNaN(i.des)?c.tgt*f:i.des,aP=i.act/f,dP=des/f,rs=seq(c.rmin,c.rmax,c.rs),cs=seq(c.cmin,c.cmax,c.cs),
-  st=x=>x<c.nlo?'Rendah':x>c.nhi?'Tinggi':'Normal',bad=st(aP)!=='Normal',dbad=st(dP)!=='Normal';
-  return{st:bad||dbad?'warn':'ok',rows:[R('Strategi',ps?'pH-stat':'Alpha-stat',''),R('Actual PCO₂ (terukur 37°C)',fx(i.act,1),'mmHg'+(ps?'':' · '+st(aP)),0,bad&&!ps),...(ps?[R('Actual terkoreksi ('+fx(i.tp,1)+'°C)',fx(aP,1),'mmHg · '+st(aP),0,bad)]:[]),R('Desired PCO₂ (terukur 37°C)',fx(des,1),'mmHg'+(ps?'':' · '+st(dP)),0,dbad&&!ps),R('Corrected Sweep Gas',fx(i.act*i.sw/des),'lpm',1,bad)],
-  tbl:{top:'TARGET PCO₂ (mmHg) →',h:['ACTUAL ↓',...cs.map(x=>fx(x,1))],r:rs.map(a=>[fx(a,1),...cs.map(t=>fx(a*i.sw/t))]),hr:nearest(rs,i.act),hc:nearest(cs,des),nr:ps?undefined:[c.nlo,c.nhi],leg:'Baris = Actual PCO₂ (hasil AGD), kolom = Target PCO₂. '+(ps?'Kuning = paling dekat dengan input (nilai terukur 37°C). ':'Hijau muda = rentang normal PaCO₂ ('+fx(c.nlo,1)+'–'+fx(c.nhi,1)+' mmHg); kuning = paling dekat dengan input. ')+'Sweep saat ini: '+fx(i.sw,1)+' lpm.'},
+  st=x=>x<c.nlo?'Rendah':x>c.nhi?'Tinggi':'Normal',bad=st(aP)!=='Normal',dbad=st(dP)!=='Normal',
+  corrSweep=i.act*i.sw/des,hrIdx=nearest(rs,i.act),hcIdx=nearest(cs,des),
+  gridCellVal=(a,t)=>fx(a*i.sw/t,2),
+  exactMatch=Math.abs(rs[hrIdx]-i.act)<1e-6&&Math.abs(cs[hcIdx]-des)<1e-6;
+  return{st:bad||dbad?'warn':'ok',
+  rows:[R('Strategi',ps?'pH-stat':'Alpha-stat',''),R('Actual PCO₂ (terukur 37°C)',fx(i.act,1),'mmHg'+(ps?'':' · '+st(aP)),0,bad&&!ps),...(ps?[R('Actual terkoreksi ('+fx(i.tp,1)+'°C)',fx(aP,1),'mmHg · '+st(aP),0,bad)]:[]),R('Desired PCO₂ (terukur 37°C)',fx(des,1),'mmHg'+(ps?'':' · '+st(dP)),0,dbad&&!ps),R('Corrected Sweep Gas',fx(corrSweep,2),'lpm',1,bad)],
+  tbl:{top:'TARGET PCO₂ (mmHg) →',h:['ACTUAL ↓',...cs.map(x=>fx(x,1))],r:rs.map(a=>[fx(a,1),...cs.map(t=>gridCellVal(a,t))]),hr:hrIdx,hc:hcIdx,nr:ps?undefined:[c.nlo,c.nhi],
+  callout:`Input eksak: <b>${fx(corrSweep,2)} lpm</b> · Sel terdekat (${fx(rs[hrIdx],1)} / ${fx(cs[hcIdx],1)} mmHg): <b>${gridCellVal(rs[hrIdx],cs[hcIdx])} lpm</b>`+(exactMatch?' (cocok)':''),
+  chips:[
+    {cls:'tbl-cell-hit',dot:'#F59E0B',lbl:'Sel terdekat'},
+    {cls:'tbl-axis-hit',dot:'#FBBF24',lbl:'Baris/kolom acuan'},
+    ...(ps?[]:[{cls:'tbl-norm',dot:'#14B8A6',lbl:`Normal (${fx(c.nlo,0)}–${fx(c.nhi,0)})`}])
+  ],
+  leg:`Baris = Actual PCO₂ (AGD), kolom = Target PCO₂ (mmHg) · Sweep aktif: ${fx(i.sw,2)} lpm.`},
   note:(ps?'pH-stat (umum pada hipotermia dalam pediatrik/DHCA): target 40 mmHg pada suhu pasien; setara '+fx(c.tgt*f,1)+' mmHg bila diukur pada 37°C (koreksi Nunn). ':'Alpha-stat (standar dewasa): target ±40 mmHg pada pengukuran 37°C tanpa koreksi suhu; mempertahankan autoregulasi serebral. ')+(bad?(aP>c.nhi?'PCO₂ aktual tinggi (hiperkapnia): naikkan sweep gas. ':'PCO₂ aktual rendah (hipokapnia): turunkan sweep gas. '):'PCO₂ aktual dalam rentang normal. ')+(dbad?'Target di luar rentang normal; pastikan disengaja. ':'')+'Corrected = Actual × Current ÷ Desired; ubah bertahap dan ulangi AGD.'}}},
 
 {t:'Ultrafiltration (MUF / CUF Volume)',needExtra:true,ic:'M3 4h18l-7 9v6l-4 2v-8L3 4z',
@@ -583,7 +602,7 @@ function renderAutoSummary() {
   const wVal = num(P.w), hVal = num(P.h);
   const valid = wVal > 0 && hVal > 0;
   if (!valid) {
-    box.innerHTML = `<div class="rounded-xl bg-rose-50 border border-rose-300 p-4 text-rose-900 text-sm font-medium">Lengkapi <b>Berat Badan (kg)</b> dan <b>Tinggi Badan (cm)</b> di atas untuk memunculkan kalkulasi perfusi otomatis.</div>`;
+    box.innerHTML = `<div class="rounded-2xl bg-rose-50 border border-rose-300 p-4 text-rose-900 text-sm font-medium">Lengkapi <b>Berat Badan (kg)</b> dan <b>Tinggi Badan (cm)</b> untuk memunculkan ringkasan perfusi otomatis.</div>`;
     return;
   }
   const bMost = bsa(wVal, hVal, 'mosteller');
@@ -603,100 +622,90 @@ function renderAutoSummary() {
   const primeOver = canCheckPrime && (maxPrime <= 0 || vpVal > maxPrime);
 
   box.innerHTML = `
-  <div class="bg-white rounded-2xl border-2 border-teal-600/30 shadow-sm p-4 sm:p-5">
+  <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5">
     <div class="flex flex-wrap items-center justify-between gap-2 pb-3 mb-3 border-b border-slate-100">
       <div>
-        <span class="text-xs font-bold uppercase tracking-wider text-teal-700">Hasil Kalkulasi Otomatis</span>
-        <h3 class="text-base font-bold text-slate-900">Profil Terdeteksi: ${prof.label}</h3>
+        <span class="text-[11px] font-bold uppercase tracking-wider text-teal-700">Ringkasan Otomatis</span>
+        <h3 class="text-base font-extrabold text-slate-900">${prof.label}</h3>
       </div>
-      <span class="text-xs bg-teal-50 text-teal-800 border border-teal-200 px-2.5 py-1 rounded-full font-semibold">BSA: ${prof.isPed ? 'Haycock' : 'Mosteller'} · ${prof.ebvInfo.refName}: ${prof.bv} mL/kg</span>
+      <span class="text-xs bg-teal-50 text-teal-800 border border-teal-200/80 px-2.5 py-1 rounded-full font-semibold">${prof.isPed ? 'Haycock' : 'Mosteller'} · ${prof.bv} mL/kg</span>
     </div>
-    <div class="grid grid-cols-2 gap-3">
-      <div class="bg-slate-50 rounded-xl p-3 border border-slate-200/80">
-        <div class="text-xs text-slate-500 font-semibold">BSA (${prof.isPed ? 'Haycock' : 'Mosteller'})</div>
-        <div class="text-2xl font-extrabold text-teal-700 mt-0.5">${fx(bActive)} <span class="text-xs font-normal text-slate-500">m²</span></div>
+
+    <div class="grid grid-cols-2 gap-2.5">
+      <div class="bg-slate-50 rounded-xl p-3 border border-slate-200/70">
+        <div class="text-[11px] text-slate-500 font-semibold">BSA (${prof.isPed ? 'Haycock' : 'Mosteller'})</div>
+        <div class="text-xl sm:text-2xl font-extrabold text-teal-700 mt-0.5">${fx(bActive)} <span class="text-xs font-normal text-slate-500">m²</span></div>
         <div class="text-[11px] text-slate-400 mt-0.5">${prof.isPed ? 'Mosteller: '+fx(bMost)+' m²' : 'Haycock: '+fx(bHay)+' m²'}</div>
       </div>
-      <div class="bg-slate-50 rounded-xl p-3 border border-slate-200/80">
-        <div class="text-xs text-slate-500 font-semibold">Estimated Blood Volume</div>
-        <div class="text-2xl font-extrabold text-slate-800 mt-0.5">${fx(ebv, 0)} <span class="text-xs font-normal text-slate-500">mL</span></div>
-        <div class="text-[11px] text-slate-400 mt-0.5">${prof.ebvInfo.refName} · ${prof.bv} mL/kg</div>
+      <div class="bg-slate-50 rounded-xl p-3 border border-slate-200/70">
+        <div class="text-[11px] text-slate-500 font-semibold">Estimated Blood Volume</div>
+        <div class="text-xl sm:text-2xl font-extrabold text-slate-800 mt-0.5">${fx(ebv, 0)} <span class="text-xs font-normal text-slate-500">mL</span></div>
+        <div class="text-[11px] text-slate-400 mt-0.5">${prof.ebvInfo.refName}</div>
       </div>
-      <div class="bg-slate-50 rounded-xl p-3 border border-slate-200/80">
-        <div class="text-xs text-slate-500 font-semibold">Target BFR (CI 2.2–2.4)</div>
-        <div class="text-2xl font-extrabold text-teal-700 mt-0.5">${fx(bfr22)}–${fx(bfr24)} <span class="text-xs font-normal text-slate-500">lpm</span></div>
-        <div class="text-[11px] text-slate-400 mt-0.5">CI 2.4 = ${fx(bfr24*1000,0)} mL/min</div>
+      <div class="bg-slate-50 rounded-xl p-3 border border-slate-200/70">
+        <div class="text-[11px] text-slate-500 font-semibold">Target BFR (CI 2.2–2.4)</div>
+        <div class="text-xl sm:text-2xl font-extrabold text-teal-700 mt-0.5">${fx(bfr22)}–${fx(bfr24)} <span class="text-xs font-normal text-slate-500">lpm</span></div>
+        <div class="text-[11px] text-slate-400 mt-0.5">Weight (${prof.flowKg} mL/kg): ${fx(bfrKg)} lpm</div>
       </div>
-      <div class="bg-slate-50 rounded-xl p-3 border border-slate-200/80">
-        <div class="text-xs text-slate-500 font-semibold">BFR by Weight (${prof.flowKg} mL/kg)</div>
-        <div class="text-2xl font-extrabold text-slate-800 mt-0.5">${fx(bfrKg)} <span class="text-xs font-normal text-slate-500">lpm</span></div>
-        <div class="text-[11px] text-slate-400 mt-0.5">${fx(bfrKg*1000,0)} mL/min</div>
-      </div>
-      <div class="bg-slate-50 rounded-xl p-3 border border-slate-200/80">
-        <div class="text-xs text-slate-500 font-semibold">Heparin Awal (${HEPK} IU/kg)</div>
-        <div class="text-2xl font-extrabold text-slate-800 mt-0.5">${fx(hepD,0)} <span class="text-xs font-normal text-slate-500">IU</span></div>
+      <div class="bg-slate-50 rounded-xl p-3 border border-slate-200/70">
+        <div class="text-[11px] text-slate-500 font-semibold">Heparin Awal (${HEPK} IU/kg)</div>
+        <div class="text-xl sm:text-2xl font-extrabold text-slate-800 mt-0.5">${fx(hepD,0)} <span class="text-xs font-normal text-slate-500">IU</span></div>
         <div class="text-[11px] text-slate-400 mt-0.5">Protamin ${fx(hepD*.8/100,0)}–${fx(hepD/100,0)} mg</div>
       </div>
-      <div class="bg-slate-50 rounded-xl p-3 border border-slate-200/80">
-        <div class="text-xs text-slate-500 font-semibold">Rekomendasi Kanula Arteri (BFR ${fx(bfr24)} lpm)</div>
-        <div class="text-lg font-extrabold text-teal-700 mt-0.5">Angled: ${cn.a?cn.a.fr+' Fr ('+cn.a.mm+' mm)':'—'}</div>
-        <div class="text-[11px] text-slate-500 mt-0.5">Straight tip: <b>${cn.aStr?cn.aStr.fr+' Fr ('+cn.aStr.mm+' mm)':'—'}</b></div>
-      </div>
     </div>
-    <div class="mt-3 bg-slate-50 rounded-xl p-3 border border-slate-200/80">
-      <div class="flex items-center justify-between gap-2 mb-2">
-        <span class="text-xs font-bold text-slate-700">Rekomendasi Kanula Vena &amp; Arteri (BB ${wVal} kg · ${cn.v.band})</span>
-        <a href="#m14" class="text-[11px] font-bold text-teal-700 hover:underline">Detail Tabel →</a>
-      </div>
-      <div class="grid grid-cols-2 sm:grid-cols-3 gap-x-3 gap-y-1.5 text-xs">
-        <div class="flex justify-between items-center bg-white rounded-lg px-2.5 py-1.5 border border-slate-200/70">
-          <span class="text-slate-500 font-semibold">IVC <span class="text-[10px] font-normal">(2 / 3-can)</span></span>
-          <b class="text-slate-900">${cn.v.twoIvc} / ${cn.v.threeIvc} Fr</b>
-        </div>
-        <div class="flex justify-between items-center bg-white rounded-lg px-2.5 py-1.5 border border-slate-200/70">
-          <span class="text-slate-500 font-semibold">SVC <span class="text-[10px] font-normal">(2 / 3-can)</span></span>
-          <b class="text-slate-900">${cn.v.twoSvc} / ${cn.v.threeSvc} Fr</b>
-        </div>
-        <div class="flex justify-between items-center bg-white rounded-lg px-2.5 py-1.5 border border-slate-200/70">
-          <span class="text-slate-500 font-semibold">RA <span class="text-[10px] font-normal">(3-can)</span></span>
-          <b class="text-slate-900">${cn.v.threeRa} Fr</b>
-        </div>
-        <div class="flex justify-between items-center bg-white rounded-lg px-2.5 py-1.5 border border-slate-200/70">
-          <span class="text-slate-500 font-semibold">Single stage</span>
-          <b class="text-teal-700">${cn.v.single} Fr</b>
-        </div>
-        <div class="flex justify-between items-center bg-white rounded-lg px-2.5 py-1.5 border border-slate-200/70">
-          <span class="text-slate-500 font-semibold">Double stage</span>
-          <b class="text-teal-700">${cn.v.twoStage==='—'?'—':cn.v.twoStage+' Fr'}</b>
-        </div>
-        <div class="flex justify-between items-center bg-white rounded-lg px-2.5 py-1.5 border border-slate-200/70">
-          <span class="text-slate-500 font-semibold">Arteri <span class="text-[10px] font-normal">(Ang/Str)</span></span>
-          <b class="text-teal-700">${cn.a?cn.a.fr:'—'} / ${cn.aStr?cn.aStr.fr:'—'} Fr</b>
-        </div>
-      </div>
-    </div>
+
     ${canCheckPrime ? `
-    <div class="mt-3 rounded-xl p-3 border-2 ${primeOver ? 'bg-rose-50 border-crimson text-rose-900' : 'bg-teal-50 border-teal-600/40 text-teal-900'}">
+    <div class="mt-2.5 rounded-xl p-3 border ${primeOver ? 'bg-rose-50 border-crimson text-rose-900' : 'bg-teal-50/70 border-teal-600/30 text-teal-900'}">
       <div class="flex flex-wrap items-center justify-between gap-1.5">
-        <span class="text-xs font-extrabold uppercase tracking-wide">${primeOver ? '⚠️ Peringatan Batas Aman Priming' : '✅ Volume Priming Dalam Batas Aman'}</span>
-        <span class="text-xs font-bold px-2 py-0.5 rounded-full ${primeOver ? 'bg-rose-200/80 text-rose-950' : 'bg-teal-200/70 text-teal-950'}">Target Hb ≥ ${fx(thbVal,1)} g/dL (Hct ≥ ${fx(thbVal*3,0)}%)</span>
+        <span class="text-xs font-extrabold">${primeOver ? '⚠️ Priming Melebihi Batas Aman' : '✅ Priming Dalam Batas Aman'}</span>
+        <span class="text-[11px] font-semibold">Prediksi Hb: <b>${fx(predHb,1)} g/dL</b> (~${fx(predHct,0)}%)</span>
       </div>
-      <div class="mt-1.5 grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
-        <div>
-          <span class="opacity-75 block">Maks. Prime Aman</span>
-          <b class="text-sm">${maxPrime <= 0 ? '0 mL' : fx(maxPrime,0) + ' mL'}</b>
-        </div>
-        <div>
-          <span class="opacity-75 block">Prime Saat Ini (${vpVal} mL)</span>
-          <b class="text-sm">${primeOver ? 'Melebihi +' + fx(Math.abs(primeDiff),0) + ' mL' : 'Sisa margin ' + fx(primeDiff,0) + ' mL'}</b>
-        </div>
-        <div class="col-span-2 sm:col-span-1">
-          <span class="opacity-75 block">Prediksi Hb / Hct Awal</span>
-          <b class="text-sm">${fx(predHb,1)} g/dL (~${fx(predHct,0)}%)</b>
-        </div>
+      <div class="mt-1 flex flex-wrap items-center justify-between gap-2 text-xs opacity-90">
+        <span>Maks. prime: <b>${maxPrime <= 0 ? '0 mL' : fx(maxPrime,0) + ' mL'}</b></span>
+        <span>${primeOver ? 'Kelebihan: +' + fx(Math.abs(primeDiff),0) + ' mL' : 'Margin sisa: ' + fx(primeDiff,0) + ' mL'}</span>
       </div>
-      ${primeOver ? `<p class="mt-1.5 text-[11px] leading-snug">Volume sirkuit saat ini berisiko menurunkan Hb di bawah ${fx(thbVal,1)} g/dL. Pertimbangkan <b>RAP/VAP minimal ${fx(Math.max(0, vpVal - Math.max(0, maxPrime)),0)} mL</b>, pengecilan sirkuit, atau penambahan PRBC. <a href="#m7" class="underline font-bold">Buka Detail Cek Prime →</a></p>` : ''}
+      ${primeOver ? `<p class="mt-1.5 text-[11px] leading-snug">Pertimbangkan <b>RAP/VAP minimal ${fx(Math.max(0, vpVal - Math.max(0, maxPrime)),0)} mL</b> atau PRBC. <a href="#m7" class="underline font-bold">Detail →</a></p>` : ''}
     </div>` : ''}
+
+    <details class="mt-2.5 bg-slate-50 rounded-xl border border-slate-200/80 group">
+      <summary class="px-3 py-2.5 text-xs font-bold text-slate-700 cursor-pointer flex items-center justify-between list-none">
+        <span>Kanula Cepat: Arteri ${cn.a?cn.a.fr:'—'} Fr · Vena 1-Stage ${cn.v.single} Fr</span>
+        <span class="text-teal-700 font-semibold group-open:hidden">Lihat detail ▾</span>
+        <span class="text-slate-400 font-semibold hidden group-open:inline">Tutup ▴</span>
+      </summary>
+      <div class="px-3 pb-3 pt-1 border-t border-slate-200/60">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-[11px] text-slate-500">Kategori BB: <b>${cn.v.band}</b></span>
+          <a href="#m14" class="text-[11px] font-bold text-teal-700 hover:underline">Tabel Lengkap →</a>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5 text-xs">
+          <div class="flex justify-between items-center bg-white rounded-lg px-2.5 py-1.5 border border-slate-200/70">
+            <span class="text-slate-500">Arteri Ang/Str</span>
+            <b>${cn.a?cn.a.fr:'—'} / ${cn.aStr?cn.aStr.fr:'—'} Fr</b>
+          </div>
+          <div class="flex justify-between items-center bg-white rounded-lg px-2.5 py-1.5 border border-slate-200/70">
+            <span class="text-slate-500">Single / Double</span>
+            <b class="text-teal-700">${cn.v.single} / ${cn.v.twoStage==='—'?'—':cn.v.twoStage} Fr</b>
+          </div>
+          <div class="flex justify-between items-center bg-white rounded-lg px-2.5 py-1.5 border border-slate-200/70">
+            <span class="text-slate-500">IVC (2/3-can)</span>
+            <b>${cn.v.twoIvc} / ${cn.v.threeIvc} Fr</b>
+          </div>
+          <div class="flex justify-between items-center bg-white rounded-lg px-2.5 py-1.5 border border-slate-200/70">
+            <span class="text-slate-500">SVC (2/3-can)</span>
+            <b>${cn.v.twoSvc} / ${cn.v.threeSvc} Fr</b>
+          </div>
+          <div class="flex justify-between items-center bg-white rounded-lg px-2.5 py-1.5 border border-slate-200/70">
+            <span class="text-slate-500">RA (3-can)</span>
+            <b>${cn.v.threeRa} Fr</b>
+          </div>
+          <div class="flex justify-between items-center bg-white rounded-lg px-2.5 py-1.5 border border-slate-200/70">
+            <span class="text-slate-500">Femoral</span>
+            <b>${cn.v.femoral} Fr</b>
+          </div>
+        </div>
+      </div>
+    </details>
   </div>`;
 }
 
@@ -706,86 +715,100 @@ function home(){
   $('#app').classList.remove('max-lg:pb-28');
   $('#view').innerHTML=`
   <!-- PINTU UTAMA: DATA PASIEN -->
-  <div class="grid lg:grid-cols-2 gap-5 mb-6 items-start">
+  <div class="grid lg:grid-cols-2 gap-4 mb-5 items-start">
   <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5">
-    <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+    <div class="flex items-center justify-between gap-2 mb-3">
       <div>
-        <span class="text-xs font-bold uppercase tracking-wider text-teal-700">Pintu Utama · Identitas & Antropometri</span>
-        <h2 class="text-lg sm:text-xl font-extrabold text-[#0F172A]">Data Pasien</h2>
+        <span class="text-[11px] font-bold uppercase tracking-wider text-teal-700">Pintu Utama</span>
+        <h2 class="text-lg font-extrabold text-[#0F172A]">Data Pasien</h2>
       </div>
-      <button id="resetPatient" class="text-xs font-semibold text-slate-600 hover:text-crimson bg-slate-100 px-3 py-1.5 rounded-lg">Reset Data Pasien</button>
+      <button id="resetPatient" class="text-xs font-semibold text-slate-500 hover:text-crimson bg-slate-100 px-2.5 py-1.5 rounded-lg">Reset</button>
     </div>
 
-    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
+    <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
       <div>
-        <label class="block text-xs font-bold text-slate-600 mb-1">Nama Pasien / Inisial</label>
-        <input id="p_nama" type="text" value="${P.nama}" placeholder="Contoh: Tn. Budi / Ny. Siti" class="${IC}">
+        <label class="block text-xs font-bold text-slate-600 mb-1">Berat Badan</label>
+        <span class="relative block">
+          <input id="p_w" type="text" inputmode="decimal" pattern="[0-9.,]*" autocomplete="off" value="${P.w}" placeholder="70" class="${IC} text-right pr-10">
+          <span class="absolute right-2 top-1/2 -translate-y-1/2 rounded bg-slate-100 px-1.5 py-0.5 text-xs font-semibold text-slate-600 pointer-events-none">kg</span>
+        </span>
       </div>
       <div>
-        <label class="block text-xs font-bold text-slate-600 mb-1">No. Rekam Medis (RM)</label>
-        <input id="p_rm" type="text" value="${P.rm}" placeholder="Contoh: 12-34-56-78" class="${IC}">
+        <label class="block text-xs font-bold text-slate-600 mb-1">Tinggi Badan</label>
+        <span class="relative block">
+          <input id="p_h" type="text" inputmode="decimal" pattern="[0-9.,]*" autocomplete="off" value="${P.h}" placeholder="170" class="${IC} text-right pr-11">
+          <span class="absolute right-2 top-1/2 -translate-y-1/2 rounded bg-slate-100 px-1.5 py-0.5 text-xs font-semibold text-slate-600 pointer-events-none">cm</span>
+        </span>
       </div>
-      <div>
-        <label class="block text-xs font-bold text-slate-600 mb-1">Jenis Kelamin (untuk EBV)</label>
+      <div class="col-span-2 sm:col-span-1">
+        <label class="block text-xs font-bold text-slate-600 mb-1">Jenis Kelamin</label>
         <select id="p_sex" class="${IC}">
           <option value="M"${P.sex==='M'?' selected':''}>Laki-laki</option>
           <option value="F"${P.sex==='F'?' selected':''}>Perempuan</option>
         </select>
       </div>
-      <div>
+      <div class="col-span-2 sm:col-span-1">
         <label class="block text-xs font-bold text-slate-600 mb-1">Usia Pasien</label>
         <div class="flex gap-1.5">
-          <input id="p_usia" type="text" inputmode="decimal" pattern="[0-9.,]*" autocomplete="off" value="${P.usia}" placeholder="mis. 0.5 atau 45" class="${IC} text-right">
-          <select id="p_unitUsia" class="rounded-lg border-2 border-slate-300 bg-slate-50 px-2.5 py-2 text-sm font-bold focus:border-teal-600 focus:outline-none">
-            <option value="thn"${P.unitUsia==='thn'?' selected':''}>Tahun</option>
-            <option value="bln"${P.unitUsia==='bln'?' selected':''}>Bulan</option>
+          <input id="p_usia" type="text" inputmode="decimal" pattern="[0-9.,]*" autocomplete="off" value="${P.usia}" placeholder="45" class="${IC} text-right">
+          <select id="p_unitUsia" class="rounded-lg border-2 border-slate-300 bg-slate-50 px-2 py-2 text-xs font-bold focus:border-teal-600 focus:outline-none">
+            <option value="thn"${P.unitUsia==='thn'?' selected':''}>Thn</option>
+            <option value="bln"${P.unitUsia==='bln'?' selected':''}>Bln</option>
             <option value="hari"${P.unitUsia==='hari'?' selected':''}>Hari</option>
           </select>
         </div>
       </div>
       <div>
-        <label class="block text-xs font-bold text-slate-600 mb-1">Berat Badan (mendukung desimal, mis. 0.8 / 7.5)</label>
-        <span class="relative block">
-          <input id="p_w" type="text" inputmode="decimal" pattern="[0-9.,]*" autocomplete="off" value="${P.w}" placeholder="mis. 7.5 atau 70" class="${IC} text-right pr-12">
-          <span class="absolute right-2 top-1/2 -translate-y-1/2 rounded bg-slate-100 px-1.5 py-0.5 text-xs font-semibold text-slate-600 pointer-events-none">kg</span>
-        </span>
+        <label class="block text-xs font-bold text-slate-600 mb-1">Hb Awal</label>
+        <span class="relative block"><input id="p_hb" type="text" inputmode="decimal" pattern="[0-9.,]*" autocomplete="off" value="${P.hb}" class="${IC} text-right pr-14"><span class="absolute right-2 top-1/2 -translate-y-1/2 rounded bg-slate-100 px-1.5 py-0.5 text-xs font-semibold text-slate-600 pointer-events-none">g/dL</span></span>
       </div>
       <div>
-        <label class="block text-xs font-bold text-slate-600 mb-1">Tinggi Badan (mendukung desimal, mis. 48.5)</label>
-        <span class="relative block">
-          <input id="p_h" type="text" inputmode="decimal" pattern="[0-9.,]*" autocomplete="off" value="${P.h}" placeholder="mis. 48.5 atau 170" class="${IC} text-right pr-12">
-          <span class="absolute right-2 top-1/2 -translate-y-1/2 rounded bg-slate-100 px-1.5 py-0.5 text-xs font-semibold text-slate-600 pointer-events-none">cm</span>
-        </span>
-      </div>
-      <div>
-        <label class="block text-xs font-bold text-slate-600 mb-1">Hb Awal Pasien</label>
-        <span class="relative block"><input id="p_hb" type="text" inputmode="decimal" pattern="[0-9.,]*" autocomplete="off" value="${P.hb}" class="${IC} text-right pr-16"><span class="absolute right-2 top-1/2 -translate-y-1/2 rounded bg-slate-100 px-1.5 py-0.5 text-xs font-semibold text-slate-600 pointer-events-none">g/dL</span></span>
-      </div>
-      <div>
-        <label class="block text-xs font-bold text-slate-600 mb-1">Volume Priming Sirkuit</label>
-        <span class="relative block"><input id="p_prime" type="text" inputmode="decimal" pattern="[0-9.,]*" autocomplete="off" value="${P.prime}" class="${IC} text-right pr-16"><span class="absolute right-2 top-1/2 -translate-y-1/2 rounded bg-slate-100 px-1.5 py-0.5 text-xs font-semibold text-slate-600 pointer-events-none">mL</span></span>
-      </div>
-      <div>
-        <label class="block text-xs font-bold text-slate-600 mb-1">Target Minimum Hb CPB</label>
-        <span class="relative block"><input id="p_targetHb" type="text" inputmode="decimal" pattern="[0-9.,]*" autocomplete="off" value="${P.targetHb}" class="${IC} text-right pr-16"><span class="absolute right-2 top-1/2 -translate-y-1/2 rounded bg-slate-100 px-1.5 py-0.5 text-xs font-semibold text-slate-600 pointer-events-none">g/dL</span></span>
+        <label class="block text-xs font-bold text-slate-600 mb-1">Priming Sirkuit</label>
+        <span class="relative block"><input id="p_prime" type="text" inputmode="decimal" pattern="[0-9.,]*" autocomplete="off" value="${P.prime}" class="${IC} text-right pr-12"><span class="absolute right-2 top-1/2 -translate-y-1/2 rounded bg-slate-100 px-1.5 py-0.5 text-xs font-semibold text-slate-600 pointer-events-none">mL</span></span>
       </div>
     </div>
-    <div class="mt-3 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
-      <span class="text-xs font-bold text-slate-600">Acuan EBV Global:</span>
-      <div class="inline-flex rounded-lg bg-slate-100 p-1 gap-1" role="group" aria-label="Toggle Acuan EBV Global">
-        <button type="button" data-global-ebv="castaneda" class="px-2.5 py-1 rounded-md text-xs font-bold transition ${P.ebvRef!=='table29'?'bg-teal-700 text-white shadow-sm':'text-slate-600'}">Tabel Castaneda</button>
-        <button type="button" data-global-ebv="table29" class="px-2.5 py-1 rounded-md text-xs font-bold transition ${P.ebvRef==='table29'?'bg-teal-700 text-white shadow-sm':'text-slate-600'}">EBV berdasarkan Berat Badan</button>
+
+    <details class="mt-3 pt-2.5 border-t border-slate-100 group">
+      <summary class="text-xs font-bold text-slate-600 cursor-pointer flex items-center justify-between list-none">
+        <span>Identitas Cetak, Target Hb (${P.targetHb} g/dL) & Acuan EBV</span>
+        <span class="text-teal-700 group-open:hidden">Atur ▾</span>
+        <span class="text-slate-400 hidden group-open:inline">Sembunyikan ▴</span>
+      </summary>
+      <div class="mt-3 grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">Nama / Inisial</label>
+          <input id="p_nama" type="text" value="${P.nama}" placeholder="Tn. Budi" class="${IC}">
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">No. Rekam Medis</label>
+          <input id="p_rm" type="text" value="${P.rm}" placeholder="12-34-56-78" class="${IC}">
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">Target Min. Hb CPB</label>
+          <span class="relative block"><input id="p_targetHb" type="text" inputmode="decimal" pattern="[0-9.,]*" autocomplete="off" value="${P.targetHb}" class="${IC} text-right pr-14"><span class="absolute right-2 top-1/2 -translate-y-1/2 rounded bg-slate-100 px-1.5 py-0.5 text-xs font-semibold text-slate-600 pointer-events-none">g/dL</span></span>
+        </div>
       </div>
-    </div>
-    <p class="mt-2 text-[11px] text-slate-500 lg:hidden">💡 Mendukung input desimal menggunakan tanda titik (<b>.</b>) maupun koma (<b>,</b>) untuk pasien neonatus/pediatrik (contoh: <b>0,85 kg</b> atau <b>7.4 kg</b>).</p>
+      <div class="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+        <span class="text-xs font-semibold text-slate-500">Acuan EBV:</span>
+        <div class="inline-flex rounded-lg bg-slate-100 p-1 gap-1" role="group" aria-label="Toggle Acuan EBV Global">
+          <button type="button" data-global-ebv="castaneda" class="px-2.5 py-1 rounded-md text-xs font-bold transition ${P.ebvRef!=='table29'?'bg-teal-700 text-white shadow-sm':'text-slate-600'}">Castaneda</button>
+          <button type="button" data-global-ebv="table29" class="px-2.5 py-1 rounded-md text-xs font-bold transition ${P.ebvRef==='table29'?'bg-teal-700 text-white shadow-sm':'text-slate-600'}">EBV Berat Badan</button>
+        </div>
+      </div>
+    </details>
   </section>
   <section id="autoSummary"></section>
   </div>
 
-  <div class="grid sm:grid-cols-2 gap-3 mb-6"><button id="printAll" class="rounded-xl bg-teal-700 text-white font-bold px-4 py-3.5 min-h-[3rem]">🖨️ Cetak Ringkasan Lengkap (All-in-One Sheet A4)</button><button id="previewAll" class="rounded-xl bg-slate-800 text-white font-bold px-4 py-3.5 min-h-[3rem]">📄 Pratinjau Cetak Semua Modul (<span id="bkn">${BK.length}</span>)</button></div>
-  <div class="flex items-center justify-between mb-3">
-    <h3 class="text-base font-extrabold text-[#0F172A]">Pilih Modul Kalkulator Klinis</h3>
-    <span class="hidden sm:inline text-xs text-slate-500">Data pasien otomatis terisi ke semua modul</span>
+  <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+    <div>
+      <h3 class="text-base font-extrabold text-[#0F172A]">Modul Kalkulator Klinis</h3>
+      <span class="text-xs text-slate-500">Otomatis terisi dari data pasien</span>
+    </div>
+    <div class="flex gap-2">
+      <button id="printAll" class="rounded-xl bg-teal-700 text-white font-bold px-3.5 py-2.5 text-xs sm:text-sm">🖨️ Ringkasan A4</button>
+      <button id="previewAll" class="rounded-xl bg-slate-800 text-white font-bold px-3.5 py-2.5 text-xs sm:text-sm">📄 Lembar Cetak (<span id="bkn">${BK.length}</span>)</button>
+    </div>
   </div>
   <div id="tabs" class="flex gap-2 overflow-x-auto pb-2 mb-3">${CATS.map(([k,l])=>`<button data-f="${k}" class="tab">${l}</button>`).join('')}</div>
   <div id="grid" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3"></div>`;
@@ -799,6 +822,7 @@ function home(){
 
   const bindText = (id, key) => {
     const el = $('#'+id);
+    if (!el) return;
     el.addEventListener('input', () => {
       P[key] = el.value;
       saveP();
@@ -807,6 +831,7 @@ function home(){
   };
   const bindDec = (id, key) => {
     const el = $('#'+id);
+    if (!el) return;
     bindDecimalInput(el, (val) => {
       P[key] = val;
       saveP();
@@ -840,71 +865,84 @@ function home(){
   };
 }
 
+let SIM_MODE = false, errTimer = null;
+
 function open(k){
   ci=k;cur=M[k];last=null;
+  clearTimeout(errTimer);
   updateBadge();
   $('#app').classList.add('max-lg:pb-28');
   const prof = getAutoProfile();
-  const usiaTxt = `${P.usia || '-'} ${P.unitUsia === 'thn' ? 'Tahun' : P.unitUsia === 'bln' ? 'Bulan' : 'Hari'}`;
+  const usiaTxt = `${P.usia || '-'} ${P.unitUsia === 'thn' ? 'Thn' : P.unitUsia === 'bln' ? 'Bln' : 'Hari'}`;
+  const hasGlobalFields = cur.in.some(f => f.g);
 
   $('#view').innerHTML=`<div>
-  <div class="mb-3 max-w-md">${HB_}</div>
-
-  <!-- Ringkasan Pasien Aktif -->
-  <div class="bg-slate-800 text-white rounded-xl p-3.5 mb-3 flex flex-wrap items-center justify-between gap-2 text-xs">
-    <div>
-      <span class="text-slate-400">Pasien:</span> <b>${P.nama || '—'}</b> · <span class="text-slate-400">RM:</span> <b>${P.rm || '—'}</b>
-    </div>
-    <div>
-      <span class="text-teal-300 font-semibold">${usiaTxt} (${P.sex==='M'?'L':'P'}) · ${P.w} kg · ${P.h} cm · ${prof.label}</span>
-    </div>
+  <div class="flex flex-wrap items-center justify-between gap-2 mb-3 bg-slate-800 text-white rounded-xl px-3.5 py-2.5 text-xs">
+    <a href="#" class="font-bold text-teal-300 hover:underline flex items-center gap-1">← Pintu Utama</a>
+    <span class="text-slate-300 font-medium truncate">${P.nama ? P.nama+' · ' : ''}${usiaTxt} (${P.sex==='M'?'L':'P'}) · ${P.w} kg · ${prof.label}</span>
   </div>
 
-  <div class="flex items-center gap-3 mb-3"><span class="text-teal-700">${ICN(cur.ic)}</span><h2 class="flex-1 text-xl font-bold text-[#0F172A] leading-tight">${k+1}. ${cur.t}</h2></div>
+  <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+    <div class="flex items-center gap-2.5 min-w-0">
+      <span class="text-teal-700 flex-none">${ICN(cur.ic)}</span>
+      <h2 class="text-lg sm:text-xl font-extrabold text-[#0F172A] leading-tight">${k+1}. ${cur.t}</h2>
+    </div>
+    ${hasGlobalFields ? `<label class="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1.5 rounded-lg bg-slate-100 border border-slate-200 cursor-pointer select-none" title="Aktifkan agar perubahan input di modul ini tidak mengubah Data Pasien utama">
+      <input id="simToggle" type="checkbox" ${SIM_MODE?'checked':''} class="accent-teal-700">
+      <span>Mode Simulasi</span>
+    </label>` : ''}
+  </div>
+
   <div class="grid lg:grid-cols-12 gap-5 items-start"><div class="lg:col-span-5">
   ${cur.ebvToggle ? (() => {
     const ref = P.ebvRef === 'table29' ? 'table29' : 'castaneda';
     const info = getEbvFactor(ref, P.w, P.sex);
-    return `<div class="mb-3 bg-white rounded-xl border-2 border-teal-600/30 p-3.5 shadow-sm">
+    return `<div class="mb-3 bg-white rounded-xl border border-slate-200 p-3 shadow-sm">
       <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
-        <span class="text-xs font-extrabold uppercase tracking-wider text-teal-700">Toggle Acuan EBV</span>
-        <span id="ebvLiveBadge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-teal-50 text-teal-800 border border-teal-200">${info.refName} · ${info.factor} mL/kg (${info.label})</span>
+        <span class="text-xs font-extrabold uppercase tracking-wider text-teal-700">Acuan EBV</span>
+        <span id="ebvLiveBadge" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-teal-50 text-teal-800">${info.factor} mL/kg (${info.label})</span>
       </div>
       <div class="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-lg" role="group" aria-label="Pilih acuan EBV">
-        <button type="button" data-ebv-tog="castaneda" aria-pressed="${ref==='castaneda'}" class="py-2.5 px-3 rounded-md text-xs sm:text-sm font-bold transition ${ref==='castaneda'?'bg-teal-700 text-white shadow':'text-slate-600 hover:text-slate-900'}">Tabel Castaneda</button>
-        <button type="button" data-ebv-tog="table29" aria-pressed="${ref==='table29'}" class="py-2.5 px-3 rounded-md text-xs sm:text-sm font-bold transition ${ref==='table29'?'bg-teal-700 text-white shadow':'text-slate-600 hover:text-slate-900'}">EBV berdasarkan Berat Badan</button>
+        <button type="button" data-ebv-tog="castaneda" aria-pressed="${ref==='castaneda'}" class="py-2 px-3 rounded-md text-xs font-bold transition ${ref==='castaneda'?'bg-teal-700 text-white shadow':'text-slate-600 hover:text-slate-900'}">Castaneda</button>
+        <button type="button" data-ebv-tog="table29" aria-pressed="${ref==='table29'}" class="py-2 px-3 rounded-md text-xs font-bold transition ${ref==='table29'?'bg-teal-700 text-white shadow':'text-slate-600 hover:text-slate-900'}">EBV Berat Badan</button>
       </div>
     </div>`;
   })() : ''}
   <div class="bg-white rounded-xl border border-slate-200 px-4 divide-y divide-slate-100">${cur.in.map(f=>field(f,'i')).join('')}</div>
-  ${cur.pre?`<div class="flex flex-wrap gap-2 mt-2">${cur.pre.map(([l,p])=>`<button data-p="${p}" class="rounded-lg bg-teal-100 text-teal-800 font-semibold px-3 py-2 text-sm">${l}</button>`).join('')}</div>`:''}
-  <details class="mt-3 bg-white rounded-xl border border-slate-200 p-4"><summary class="font-bold cursor-pointer">Advanced / Konstanta (Otomatis sesuai usia/JK)</summary>
+  ${cur.pre?`<div class="flex flex-wrap gap-1.5 mt-2.5">${cur.pre.map(([l,p])=>`<button data-p="${p}" class="rounded-lg bg-teal-50 border border-teal-200 text-teal-800 font-semibold px-2.5 py-1.5 text-xs">${l}</button>`).join('')}</div>`:''}
+  <details class="mt-3 bg-white rounded-xl border border-slate-200 px-4 py-3"><summary class="text-xs font-bold text-slate-600 cursor-pointer">Konstanta & Parameter Lanjutan</summary>
    <div class="divide-y divide-slate-100 mt-2">${cur.adv.map(f=>field(f,'c')).join('')}</div>
-   <button id="rc" class="mt-3 rounded-lg bg-slate-200 px-3 py-2 text-sm font-semibold">Reset Konstanta ke Default</button></details>
-  <div class="flex gap-2 mt-4"><button id="calc" class="flex-1 rounded-lg bg-teal-700 text-white font-bold px-4 py-3.5 min-h-[3rem]">HITUNG ULANG <span class="hidden lg:inline text-xs font-normal">(Enter)</span></button><button id="rst" class="rounded-lg bg-slate-300 font-bold px-5 py-3.5 min-h-[3rem]">RESET</button></div>
+   <button id="rc" class="mt-3 rounded-lg bg-slate-200 px-3 py-2 text-xs font-semibold">Reset Konstanta ke Default</button></details>
+  <div class="flex gap-2 mt-3"><button id="calc" class="flex-1 rounded-lg bg-teal-700 text-white font-bold px-4 py-3 min-h-[2.75rem] text-sm">HITUNG ULANG</button><button id="rst" class="rounded-lg bg-slate-200 text-slate-700 font-bold px-4 py-3 min-h-[2.75rem] text-sm">RESET</button></div>
   </div><div class="lg:col-span-7 lg:sticky lg:top-16 lg:max-h-[calc(100vh-5rem)] lg:overflow-auto"><div id="out"></div></div></div>
-  <div class="mt-5 max-w-md">${HB_}</div></div>`;
+  </div>`;
+
+  const simEl = $('#simToggle');
+  if (simEl) {
+    simEl.onchange = () => {
+      SIM_MODE = simEl.checked;
+      if (!SIM_MODE) run(true);
+    };
+  }
 
   // Pasang normalisasi desimal iOS pada semua field angka di modul + kalkulasi real-time
   document.querySelectorAll('.dec-inp').forEach(el => bindDecimalInput(el, () => {
-    if (cur && cur.ebvToggle) run(true);
+    run(true);
   }));
   document.querySelectorAll('#view select').forEach(sel => {
     sel.addEventListener('change', () => {
       if (sel.id === 'i_ebvRef') {
         const val = sel.value === 'table29' ? 'table29' : 'castaneda';
-        P.ebvRef = val;
-        saveP();
+        if (!SIM_MODE) { P.ebvRef = val; saveP(); }
         syncEbvToggleUI(val);
       }
-      if (cur && cur.ebvToggle) run(true);
+      run(true);
     });
   });
   document.querySelectorAll('[data-ebv-tog]').forEach(btn => {
     btn.onclick = () => {
       const val = btn.dataset.ebvTog === 'table29' ? 'table29' : 'castaneda';
-      P.ebvRef = val;
-      saveP();
+      if (!SIM_MODE) { P.ebvRef = val; saveP(); }
       const sel = $('#i_ebvRef');
       if (sel) sel.value = val;
       syncEbvToggleUI(val);
@@ -912,23 +950,28 @@ function open(k){
     };
   });
 
-  $('#calc').onclick=run;
+  $('#calc').onclick=()=>run(false);
   $('#rst').onclick=()=>open(k);
-  $('#rc').onclick=()=>cur.adv.forEach(f=>$('#c_'+f.k).value=resolveVal(f));
-  document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{const e=$('#c_'+b.dataset.p);$('#i_'+(cur.pt||'rate')).value=e?e.value:b.dataset.p;run();});
+  $('#rc').onclick=()=>{cur.adv.forEach(f=>$('#c_'+f.k).value=resolveVal(f));run(true);};
+  document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{const e=$('#c_'+b.dataset.p);$('#i_'+(cur.pt||'rate')).value=e?e.value:b.dataset.p;run(false);});
 
   // Auto-calculate saat modul dibuka
   run(true);
 }
 
 const get=(fs,p)=>{const o={};fs.forEach(f=>{const e=$('#'+p+'_'+f.k);o[f.k]=f.o?e.value:num(e.value)});return o};
-const err=m=>{last=null;$('#sbar').classList.add('hidden');$('#out').innerHTML=`<div class="mt-4 rounded-lg bg-rose-50 border-2 border-crimson text-rose-900 p-3 font-medium">${m}</div>`;return false};
+const err=(m,silent=false)=>{
+  clearTimeout(errTimer);
+  const show=()=>{last=null;$('#sbar').classList.add('hidden');$('#out').innerHTML=`<div class="mt-3 rounded-xl bg-rose-50 border border-crimson text-rose-900 p-3 text-sm font-medium">${m}</div>`;};
+  if(silent){errTimer=setTimeout(show,550);}else{show();}
+  return false;
+};
 
 function syncEbvToggleUI(ref) {
   document.querySelectorAll('[data-ebv-tog]').forEach(b => {
     const active = b.dataset.ebvTog === ref;
     b.setAttribute('aria-pressed', String(active));
-    b.className = 'py-2.5 px-3 rounded-md text-xs sm:text-sm font-bold transition ' + (active ? 'bg-teal-700 text-white shadow' : 'text-slate-600 hover:text-slate-900');
+    b.className = 'py-2 px-3 rounded-md text-xs font-bold transition ' + (active ? 'bg-teal-700 text-white shadow' : 'text-slate-600 hover:text-slate-900');
   });
   const badge = $('#ebvLiveBadge');
   if (badge) {
@@ -936,40 +979,48 @@ function syncEbvToggleUI(ref) {
     const wVal = wEl ? num(wEl.value) : num(P.w);
     const sVal = sEl ? sEl.value : P.sex;
     const info = getEbvFactor(ref, wVal, sVal);
-    badge.textContent = `${info.refName} · ${info.factor} mL/kg (${info.label})`;
+    badge.textContent = `${info.factor} mL/kg (${info.label})`;
   }
 }
 
 function run(silent=false){
+ clearTimeout(errTimer);
  const i=get(cur.in,'i'),c=get(cur.adv,'c');
  if(c.cpal>0)CPA=c.cpal;
- // Sinkronkan kembali jika BB/TB/JK/Acuan diubah di dalam modul
- cur.in.forEach(f=>{
-   if(!f.g)return;
-   if(f.o){if(i[f.k]&&i[f.k]!==P[f.g]){P[f.g]=i[f.k];saveP()}}
-   else if(i[f.k]>0&&i[f.k]!==num(P[f.g])){P[f.g]=i[f.k];saveP()}
- });
+ // Sinkronkan kembali ke Data Utama hanya jika Mode Simulasi tidak aktif
+ if(!SIM_MODE){
+   cur.in.forEach(f=>{
+     if(!f.g)return;
+     if(f.o){if(i[f.k]&&i[f.k]!==P[f.g]){P[f.g]=i[f.k];saveP()}}
+     else if(i[f.k]>0&&i[f.k]!==num(P[f.g])){P[f.g]=i[f.k];saveP()}
+   });
+ }
  if(cur.ebvToggle) syncEbvToggleUI(i.ebvRef==='table29'?'table29':'castaneda');
 
- for(const f of cur.in){if(f.o)continue;if(f.opt){if($('#i_'+f.k).value.trim()!==''&&!(i[f.k]>=0))return err(`"${f.l}" harus berupa angka ≥ 0.`)}else if(!(i[f.k]>0))return err(`Isi "${f.l}" dengan angka lebih dari 0.`)}
- for(const f of cur.adv)if(!f.o&&!(c[f.k]>0))return err(`Konstanta "${f.l}" harus berupa angka lebih dari 0.`);
- let r;try{r=cur.calc(i,c)}catch(e){return err(e.message)}
- if(r.rows.some(x=>/NaN|Infinity/.test(x.v)))return err('Hasil tidak valid. Periksa kembali input dan konstanta.');
+ for(const f of cur.in){if(f.o)continue;if(f.opt){if($('#i_'+f.k).value.trim()!==''&&!(i[f.k]>=0))return err(`"${f.l}" harus berupa angka ≥ 0.`,silent)}else if(!(i[f.k]>0))return err(`Isi "${f.l}" dengan angka lebih dari 0.`,silent)}
+ for(const f of cur.adv)if(!f.o&&!(c[f.k]>0))return err(`Konstanta "${f.l}" harus berupa angka lebih dari 0.`,silent);
+ let r;try{r=cur.calc(i,c)}catch(e){return err(e.message,silent)}
+ if(r.rows.some(x=>/NaN|Infinity/.test(x.v)))return err('Hasil tidak valid. Periksa kembali input dan konstanta.',silent);
  last={i,c,r,t:new Date()};
  const warn=r.st==='warn';
- $('#out').innerHTML=`<div class="mt-4 rounded-xl bg-white p-4 shadow-sm ${warn?'border-2 border-crimson':'border border-slate-200'}">
-  ${cur.needExtra?`<div class="mb-3 text-xs font-semibold bg-amber-50 text-amber-900 border border-amber-300 rounded-lg px-3 py-2">ℹ️ Hasil di bawah menggunakan nilai default untuk parameter tambahan (mis. Hb, Hct, Priming, atau ABG). Sesuaikan input di atas dengan kondisi aktual pasien lalu klik <b>HITUNG ULANG</b>.</div>`:''}
-  ${r.rows.map(x=>`<div class="flex justify-between items-baseline gap-2 py-1.5 border-b border-slate-100 last:border-0"><span class="font-medium text-sm">${x.l}</span><span class="text-right ${x.b?'text-3xl lg:text-4xl font-extrabold':'text-lg font-bold'} tabular-nums ${x.c?'text-crimson':x.b?'text-teal-700':''}">${x.v} <span class="text-sm font-normal text-slate-500">${x.u||''}</span></span></div>`).join('')}
+ $('#out').innerHTML=`<div class="rounded-xl bg-white p-4 shadow-sm ${warn?'border-2 border-crimson':'border border-slate-200'}">
+  ${SIM_MODE?`<div class="mb-2.5 text-[11px] font-semibold bg-slate-100 text-slate-600 rounded-lg px-2.5 py-1.5">🧪 Mode Simulasi aktif — perubahan di modul ini tidak mengubah Data Pasien utama.</div>`:''}
+  ${r.rows.map(x=>`<div class="flex justify-between items-baseline gap-2 py-1.5 border-b border-slate-100 last:border-0"><span class="font-medium text-sm">${x.l}</span><span class="text-right ${x.b?'text-3xl lg:text-4xl font-extrabold':'text-base font-bold'} tabular-nums ${x.c?'text-crimson':x.b?'text-teal-700':''}">${x.v} <span class="text-xs font-normal text-slate-500">${x.u||''}</span></span></div>`).join('')}
   ${tbl(r.tbl,0)}
-  <p class="mt-3 text-sm rounded-lg p-3 border-l-4 ${warn?'bg-rose-50 border-crimson text-rose-900':'bg-teal-50 border-teal-600 text-teal-900'}"><b>${warn?'Peringatan klinis':'Catatan klinis'}:</b> ${r.note}</p>
-  <div class="mt-3 grid sm:grid-cols-2 gap-2"><button id="pa" class="rounded-lg bg-teal-700 text-white font-bold px-4 py-3 min-h-[3rem]">＋ Tambah ke Lembar Cetak (${BK.length})</button><button id="pv" class="rounded-lg border-2 border-teal-700 text-teal-800 font-bold px-4 py-3 min-h-[3rem]">Pratinjau Cetak Semua</button></div>
-  <button id="pp" class="mt-2 w-full rounded-lg border-2 border-slate-300 font-bold px-4 py-2.5">Cetak Modul Ini Saja</button></div>`;
+  <p class="mt-3 text-xs sm:text-sm leading-relaxed rounded-lg p-3 border-l-4 ${warn?'bg-rose-50 border-crimson text-rose-900':'bg-teal-50/80 border-teal-600 text-teal-900'}"><b>${warn?'Peringatan':'Catatan'}:</b> ${r.note}</p>
+  <div class="mt-3 flex flex-wrap gap-2">
+    <button id="pa" class="flex-1 rounded-lg bg-teal-700 text-white font-bold px-3.5 py-2.5 text-xs sm:text-sm">＋ Lembar Cetak (${BK.length})</button>
+    <button id="pp" class="rounded-lg border border-slate-300 font-bold px-3.5 py-2.5 text-xs sm:text-sm">Cetak Modul</button>
+    <button id="pv" class="rounded-lg border border-teal-700 text-teal-800 font-bold px-3.5 py-2.5 text-xs sm:text-sm">Pratinjau Semua</button>
+  </div></div>`;
  $('#pp').onclick=preview;$('#pv').onclick=previewAll;
- $('#pa').onclick=()=>{bkAdd(ci,i,c,r,0);$('#pa').textContent='✓ Masuk Lembar Cetak ('+BK.length+') · klik untuk perbarui'};
+ $('#pa').onclick=()=>{bkAdd(ci,i,c,r,0);$('#pa').textContent='✓ Tersimpan ('+BK.length+')'};
  sbarSet(r,warn);return true}
 
-function tbl(t,p){if(!t)return'';const PD=p===2?'p-0.5 text-[9px]':'p-1';const B=p?'border border-black':'border border-slate-300',N=x=>t.nr&&x>=t.nr[0]&&x<=t.nr[1],S=p?'':'sticky top-0 z-10';
- return `<div class="overflow-auto mt-3 ${p?'':'max-h-[60vh] lg:max-h-none lg:overflow-visible'}"><table class="w-full text-center text-sm border-collapse"><thead>${t.top?`<tr><th class="${B} ${PD} bg-slate-200"></th><th colspan="${t.h.length-1}" class="${B} ${PD} bg-slate-200 font-extrabold">${t.top}</th></tr>`:''}<tr>${t.h.map((x,j)=>`<th class="${B} ${S} ${PD} ${j&&j-1===t.hc?'bg-amber-200':j&&N(x)?'bg-teal-100':'bg-slate-100'}">${x}</th>`).join('')}</tr></thead><tbody>${t.r.map((row,a)=>`<tr>${row.map((x,j)=>{const hr=a===t.hr,hc=j>0&&j-1===t.hc;return `<td class="${B} ${PD} ${j?'':'font-bold'} ${hr&&hc?'bg-amber-300 font-extrabold':hr||hc?'bg-amber-100':j===0?(N(x)?'bg-teal-100':'bg-slate-100'):''}">${x}</td>`}).join('')}</tr>`).join('')}</tbody></table></div>${t.leg?`<p class="text-xs mt-1">${t.leg}</p>`:''}`}
+function tbl(t,p){if(!t)return'';const PD=p===2?'p-0.5 text-[9px]':'p-1';const B=p?'border border-black':'border border-slate-300',N=x=>{const v=num(x);return t.nr&&!isNaN(v)&&v>=t.nr[0]&&v<=t.nr[1]},S=p?'':'sticky top-0 z-10';
+ const calloutHtml = (!p && t.callout) ? `<div class="mt-3 mb-1.5 rounded-lg bg-amber-50/90 dark:bg-slate-800/90 border border-amber-300/70 dark:border-slate-600 px-3 py-1.5 text-xs text-slate-800 dark:text-slate-200">${t.callout}</div>` : '';
+ const chipsHtml = (!p && t.chips && t.chips.length) ? `<div class="flex flex-wrap items-center gap-1.5 mt-2">${t.chips.map(ch=>`<span class="lg-chip ${ch.cls}"><span class="lg-dot" style="background:${ch.dot}"></span>${ch.lbl}</span>`).join('')}</div>` : '';
+ return `${calloutHtml}<div class="overflow-auto ${calloutHtml?'':'mt-3'} ${p?'':'max-h-[60vh] lg:max-h-none lg:overflow-visible'}"><table class="w-full text-center text-sm border-collapse"><thead>${t.top?`<tr><th class="${B} ${PD} bg-slate-200"></th><th colspan="${t.h.length-1}" class="${B} ${PD} bg-slate-200 font-extrabold">${t.top}</th></tr>`:''}<tr>${t.h.map((x,j)=>`<th class="${B} ${S} ${PD} ${j&&j-1===t.hc?'tbl-axis-hit':j&&N(x)?'tbl-norm':'bg-slate-100'}">${x}</th>`).join('')}</tr></thead><tbody>${t.r.map((row,a)=>`<tr>${row.map((x,j)=>{const hr=a===t.hr,hc=j>0&&j-1===t.hc;const cls=hr&&hc?'tbl-cell-hit':hr||hc?'tbl-axis-hit':j===0?(N(x)?'tbl-norm':'bg-slate-100'):'';return `<td class="${B} ${PD} ${j?'':'font-bold'} ${cls}">${x}</td>`}).join('')}</tr>`).join('')}</tbody></table></div>${chipsHtml}${t.leg?`<p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">${t.leg}</p>`:''}`}
 
 function preview(){if(!last&&!run())return;const{i,c,r,t}=last;
  const usiaTxt = `${P.usia || '-'} ${P.unitUsia === 'thn' ? 'Tahun' : P.unitUsia === 'bln' ? 'Bulan' : 'Hari'} (${P.sex==='M'?'Laki-laki':'Perempuan'})`;
@@ -1068,7 +1119,7 @@ const TM={cpb:{l:'CPB',ms:0,t0:0},xc:{l:'Cross-clamp',ms:0,t0:0},cp:{l:'Interval
 try{const sv=JSON.parse(localStorage.getItem('perf_tm'));if(sv)for(const k in TM)if(sv[k])Object.assign(TM[k],sv[k])}catch(e){}
 const tms=k=>TM[k].ms+(TM[k].t0?Date.now()-TM[k].t0:0),
 tf=ms=>{const s=Math.floor(ms/1000),p=n=>String(n).padStart(2,'0'),h=Math.floor(s/3600);return(h?h+':':'')+p(Math.floor(s%3600/60))+':'+p(s%60)};
-$('#tbar>div').innerHTML=Object.keys(TM).map(k=>`<div class="flex flex-col sm:flex-row sm:items-center gap-0.5 sm:gap-2"><div class="flex items-center justify-between sm:justify-start gap-1"><span class="text-[11px] text-slate-400 font-semibold truncate">${TM[k].l}</span><button data-tm="${k}" data-a="r" class="tmr" aria-label="Reset ${TM[k].l}">↺</button></div><button data-tm="${k}" data-a="t" class="tmt" aria-label="Start/Pause ${TM[k].l}"><span class="ic">▶</span><span id="tv_${k}" class="font-mono text-base sm:text-lg font-extrabold tabular-nums"></span></button></div>`).join('');
+$('#tbar>div').innerHTML=Object.keys(TM).map(k=>`<div class="flex flex-col sm:flex-row sm:items-center gap-0.5 sm:gap-2"><div class="flex items-center justify-between sm:justify-start gap-1"><span class="text-[11px] text-slate-400 font-semibold truncate">${TM[k].l}</span><button data-tm="${k}" data-a="r" class="text-slate-500 hover:text-slate-200 px-1 text-xs leading-none" title="Reset ${TM[k].l}" aria-label="Reset ${TM[k].l}">↺</button></div><button data-tm="${k}" data-a="t" class="tmt" aria-label="Start/Pause ${TM[k].l}"><span class="ic text-xs">▶</span><span id="tv_${k}" class="font-mono text-base sm:text-lg font-extrabold tabular-nums"></span></button></div>`).join('');
 function tmr(){for(const k in TM){const ms=tms(k),el=$('#tv_'+k);el.textContent=tf(ms);el.style.color=k==='cp'&&TM[k].t0&&ms>=CPA*60000?'#FB7185':TM[k].t0?'#5EEAD4':'';$('[data-tm="'+k+'"][data-a="t"] .ic').textContent=TM[k].t0?'⏸':'▶'}}
 $('#tbar').onclick=e=>{const b=e.target.closest('[data-tm]');if(!b)return;const t=TM[b.dataset.tm];
  if(b.dataset.a==='t'){if(t.t0){t.ms+=Date.now()-t.t0;t.t0=0}else t.t0=Date.now()}else{t.ms=0;t.t0=0}
