@@ -149,12 +149,12 @@ function getEbvFactor(ref, weightKg, sex) {
   const bw = isFinite(w) && w > 0 ? w : 0;
   const isFemale = sex === 'F' || sex === 'female';
   if (ref === 'table29') {
-    if (bw < 10) return { factor: 85, bandId: 't1', label: '< 10 kg', refName: 'Table 29' };
-    if (bw < 20) return { factor: 80, bandId: 't2', label: '10 – <20 kg', refName: 'Table 29' };
-    if (bw <= 45) return { factor: 75, bandId: 't3', label: '20 – 45 kg', refName: 'Table 29' };
+    if (bw < 10) return { factor: 85, bandId: 't1', label: '< 10 kg', refName: 'EBV berdasarkan Berat Badan' };
+    if (bw < 20) return { factor: 80, bandId: 't2', label: '10 – <20 kg', refName: 'EBV berdasarkan Berat Badan' };
+    if (bw <= 45) return { factor: 75, bandId: 't3', label: '20 – 45 kg', refName: 'EBV berdasarkan Berat Badan' };
     return isFemale
-      ? { factor: 60, bandId: 't5', label: '> 45 kg Dewasa (Wanita)', refName: 'Table 29' }
-      : { factor: 70, bandId: 't4', label: '> 45 kg Dewasa (Pria)', refName: 'Table 29' };
+      ? { factor: 60, bandId: 't5', label: '> 45 kg Dewasa (Wanita)', refName: 'EBV berdasarkan Berat Badan' }
+      : { factor: 70, bandId: 't4', label: '> 45 kg Dewasa (Pria)', refName: 'EBV berdasarkan Berat Badan' };
   }
   // Default: Tabel Castaneda
   if (bw < 10) return { factor: 85, bandId: 'c1', label: 'BB < 10 kg', refName: 'Tabel Castaneda' };
@@ -437,12 +437,12 @@ const M=[
  calc:(i,c)=>{if(i.rap>=i.prime)throw Error('Volume RAP/VAP harus lebih kecil dari volume priming.');const e=i.w*c.bv,v0=e+i.prime,v1=v0-i.rap,h0=e*i.hb/v0,h1=e*i.hb/v1,nd=v=>Math.max(0,(i.thb*v-e*i.hb)/c.prbc),n0=nd(v0),n1=nd(v1),sv=n0-n1,low=h1<c.minhb;
   return{st:low?'warn':'ok',rows:[R('EBV ('+c.bv+' mL/kg)',fx(e,0),'mL'),R('Priming Efektif Sebelum → Sesudah',fx(v0-e,0)+' → '+fx(v1-e,0),'mL'),R('Hb Sirkulasi Sebelum RAP',fx(h0),'g/dL'),R('Hb Sirkulasi Sesudah RAP',fx(h1),'g/dL',1,low),R('Kenaikan Hb',(h1>=h0?'+':'')+fx(h1-h0),'g/dL',1),R('PRBC Dibutuhkan Sebelum RAP',fx(n0,0),'mL'),R('PRBC Dibutuhkan Sesudah RAP',fx(n1,0),'mL'),R('Penghematan PRBC',fx(sv,0),'mL ('+fx(sv/c.pu,1)+' unit)',1)],
   note:(low?'Hb sesudah RAP masih di bawah ambang ('+c.minhb+' g/dL). ':'')+'RAP/VAP mengeluarkan prime kristaloid sehingga priming efektif mengecil dan Hb sirkulasi naik. Estimasi mencampur linier; hindari hipotensi/hipovolemia saat drainase dan pantau tekanan arteri.'}}}
-,{t:'EBV, Initial Hct & Kebutuhan Darah (Castaneda / Table 29)',needExtra:true,ic:'M12 3s6 6.5 6 11a6 6 0 01-12 0c0-4.5 6-11 6-11zM9 14h6M12 11v6',
+,{t:'EBV, Initial Hct & Kebutuhan Darah (Castaneda / EBV berdasarkan Berat Badan)',needExtra:true,ic:'M12 3s6 6.5 6 11a6 6 0 01-12 0c0-4.5 6-11 6-11zM9 14h6M12 11v6',
  ebvToggle:true,
  in:[
-   {k:'ebvRef',l:'Acuan Tabel EBV',o:[['castaneda','Tabel Castaneda'],['table29','Table 29 (Principles & Techniques)']],g:'ebvRef'},
+   {k:'ebvRef',l:'Acuan Tabel EBV',o:[['castaneda','Tabel Castaneda'],['table29','EBV berdasarkan Berat Badan (Principles & Techniques)']],g:'ebvRef'},
    W,
-   {k:'sex',l:'Jenis Kelamin (untuk Table 29 > 45 kg)',o:[['M','Pria (Male)'],['F','Wanita (Female)']],g:'sex'},
+   {k:'sex',l:'Jenis Kelamin (untuk EBV berdasarkan Berat Badan > 45 kg)',o:[['M','Pria (Male)'],['F','Wanita (Female)']],g:'sex'},
    HCT,
    PR,
    {k:'iv',l:'Pre-CPB IV Fluids',u:'mL',v:0,opt:1},
@@ -486,7 +486,7 @@ const M=[
      ],
      tbl:{
        top:'PERBANDINGAN ACUAN FAKTOR PENGALI EBV (mL/kg)',
-       h:['Kategori Berat Badan','Tabel Castaneda','Table 29'],
+       h:['Kategori Berat Badan','Tabel Castaneda','EBV berdasarkan Berat Badan'],
        r:[
          ['< 10 kg','85 mL/kg','85 mL/kg'],
          ['10 – <20 kg (10–20)','80 mL/kg','80 mL/kg'],
@@ -496,7 +496,7 @@ const M=[
          ['> 45 kg Dewasa (Pria)','65 mL/kg','70 mL/kg'],
          ['> 45 kg Dewasa (Wanita)','65 mL/kg','60 mL/kg']
        ],
-       leg:'Batas rentang: Castaneda (<10, 10–<20, 20–<30, 30–<40, ≥40 kg); Table 29 (<10, 10–<20, 20–45 kg, >45 kg dewasa Pria 70 / Wanita 60 mL/kg).'
+       leg:'Batas rentang: Castaneda (<10, 10–<20, 20–<30, 30–<40, ≥40 kg); EBV berdasarkan Berat Badan (<10, 10–<20, 20–45 kg, >45 kg dewasa Pria 70 / Wanita 60 mL/kg).'
      },
      note:(warn?`Peringatan: Prediksi Initial Hct (${fx(initHctPct,1)}%) di bawah ambang ${fx(c.minhct,0)}%. `:'Initial Hct on bypass berada di atas ambang kritis. ')+
           `Rumus Initial Hct = (EBV × Pre-CPB Hct) ÷ (EBV + CPB Prime + Pre-CPB IV). `+
@@ -662,7 +662,7 @@ function home(){
       <span class="text-xs font-bold text-slate-600">Acuan EBV Global:</span>
       <div class="inline-flex rounded-lg bg-slate-100 p-1 gap-1" role="group" aria-label="Toggle Acuan EBV Global">
         <button type="button" data-global-ebv="castaneda" class="px-2.5 py-1 rounded-md text-xs font-bold transition ${P.ebvRef!=='table29'?'bg-teal-700 text-white shadow-sm':'text-slate-600'}">Tabel Castaneda</button>
-        <button type="button" data-global-ebv="table29" class="px-2.5 py-1 rounded-md text-xs font-bold transition ${P.ebvRef==='table29'?'bg-teal-700 text-white shadow-sm':'text-slate-600'}">Table 29</button>
+        <button type="button" data-global-ebv="table29" class="px-2.5 py-1 rounded-md text-xs font-bold transition ${P.ebvRef==='table29'?'bg-teal-700 text-white shadow-sm':'text-slate-600'}">EBV berdasarkan Berat Badan</button>
       </div>
     </div>
     <p class="mt-2 text-[11px] text-slate-500 lg:hidden">💡 Mendukung input desimal menggunakan tanda titik (<b>.</b>) maupun koma (<b>,</b>) untuk pasien neonatus/pediatrik (contoh: <b>0,85 kg</b> atau <b>7.4 kg</b>).</p>
@@ -759,7 +759,7 @@ function open(k){
       </div>
       <div class="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-lg" role="group" aria-label="Pilih acuan EBV">
         <button type="button" data-ebv-tog="castaneda" aria-pressed="${ref==='castaneda'}" class="py-2.5 px-3 rounded-md text-xs sm:text-sm font-bold transition ${ref==='castaneda'?'bg-teal-700 text-white shadow':'text-slate-600 hover:text-slate-900'}">Tabel Castaneda</button>
-        <button type="button" data-ebv-tog="table29" aria-pressed="${ref==='table29'}" class="py-2.5 px-3 rounded-md text-xs sm:text-sm font-bold transition ${ref==='table29'?'bg-teal-700 text-white shadow':'text-slate-600 hover:text-slate-900'}">Table 29</button>
+        <button type="button" data-ebv-tog="table29" aria-pressed="${ref==='table29'}" class="py-2.5 px-3 rounded-md text-xs sm:text-sm font-bold transition ${ref==='table29'?'bg-teal-700 text-white shadow':'text-slate-600 hover:text-slate-900'}">EBV berdasarkan Berat Badan</button>
       </div>
     </div>`;
   })() : ''}
