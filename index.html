@@ -121,6 +121,7 @@ let P = {
   w: 70,
   h: 170,
   hb: 12,
+  targetHb: 8,
   prime: 1500,
   ebvRef: 'castaneda' // 'castaneda' | 'table29'
 };
@@ -299,9 +300,52 @@ const M=[
  adv:[{k:'fn',l:'Pengali Na⁺',v:2},{k:'fg',l:'Faktor konversi Glukosa',v:18},{k:'fb',l:'Faktor konversi BUN',v:2.8}],
  calc:(i,c)=>{const o=c.fn*i.na+i.glu/c.fg+i.bun/c.fb;return{rows:[R('Calculated Osmolarity',fx(o),'mOsm/L',1,o<275||o>295)],st:o<275||o>295?'warn':'ok',note:o<275?'Hipo-osmolar (< 275 mOsm/L): risiko edema serebral/seluler saat CPB.':o>295?'Hiper-osmolar (> 295 mOsm/L): periksa hiperglikemia, hipernatremia, atau efek manitol.':'Dalam kisaran fisiologis normal (275–295 mOsm/L).'}}},
 
-{t:'Prime Required for Desired Hb',needExtra:true,ic:'M12 3v4M8 7h8l-1 5a3 3 0 01-6 0L8 7zM12 15v6',
- in:[W,HB,{k:'dhb',l:'Desired / Target Hb',u:'g/dL',v:8}],adv:[BV],
- calc:(i,c)=>{const e=i.w*c.bv,p=e*(i.hb-i.dhb)/i.dhb;if(p<=0)throw Error('Target Hb ≥ Hb pasien: tidak ada prime kristaloid yang diizinkan tanpa menambah PRBC atau melakukan RAP.');return{rows:[R('EBV ('+c.bv+' mL/kg)',fx(e,0),'mL'),R('Max Allowable Priming Volume',fx(p,0),'mL',1)],note:'Volume prime melebihi nilai ini akan menurunkan Hb di bawah target tanpa penambahan PRBC. Pertimbangkan Retrograde Autologous Priming (RAP) jika volume sirkuit lebih besar.'}}},
+{t:'Max Allowable Prime & Cek Batas Aman (Hb / Hct)',needExtra:true,ic:'M12 3v4M8 7h8l-1 5a3 3 0 01-6 0L8 7zM12 15v6',
+ in:[
+   W,
+   {k:'basis',l:'Basis Perhitungan Target',o:[['hb','Target Hemoglobin (Hb · g/dL)'],['hct','Target Hematocrit (Hct · %)']],v:'hb'},
+   HB,
+   {k:'dhb',l:'Target Minimum Hb',u:'g/dL',v:8,g:'targetHb'},
+   HCT,
+   {k:'dhct',l:'Target Minimum Hct',u:'%',v:24},
+   {k:'prime',l:'Volume Priming Sirkuit Saat Ini (opsional untuk cek)',u:'mL',v:1500,g:'prime',opt:1}
+ ],
+ adv:[BV],
+ calc:(i,c)=>{
+   const e=i.w*c.bv;
+   const isHct=i.basis==='hct';
+   const curVal=isHct?i.hct:i.hb;
+   const tgtVal=isHct?i.dhct:i.dhb;
+   const unit=isHct?'%':'g/dL';
+   const lbl=isHct?'Hct':'Hb';
+   const p=e*(curVal-tgtVal)/tgtVal;
+   const hasCurPrime=i.prime>=0&&!isNaN(i.prime);
+   const diff=hasCurPrime?p-i.prime:NaN;
+   const predVal=hasCurPrime?(e*curVal/(e+i.prime)):NaN;
+   const over=hasCurPrime&&i.prime>p;
+   const rows=[
+     R('EBV ('+c.bv+' mL/kg)',fx(e,0),'mL'),
+     R('Max Allowable Priming Volume ('+lbl+' ≥ '+fx(tgtVal,1)+' '+unit+')',p<=0?'0 (Melebihi batas)':fx(p,0),p<=0?'':'mL',1,p<=0)
+   ];
+   if(hasCurPrime){
+     rows.push(
+       R('Volume Priming Sirkuit Saat Ini',fx(i.prime,0),'mL'),
+       R('Selisih Batas Aman (Maks − Saat Ini)',(diff>=0?'+':'')+fx(diff,0),'mL',1,over),
+       R('Prediksi '+lbl+' Awal CPB (tanpa PRBC)',fx(predVal,isHct?1:2),unit,0,over)
+     );
+   }
+   let note='';
+   if(p<=0){
+     note=`Target ${lbl} (${fx(tgtVal,1)} ${unit}) ≥ ${lbl} awal pasien (${fx(curVal,1)} ${unit}): tidak ada prime kristaloid yang diizinkan tanpa menambah PRBC atau melakukan RAP/VAP.`;
+   } else if(hasCurPrime && over){
+     note=`PERINGATAN: Volume priming saat ini (${fx(i.prime,0)} mL) MELAMPAUI batas aman maksimum (${fx(p,0)} mL) sebesar ${fx(Math.abs(diff),0)} mL! Prediksi ${lbl} awal turun ke ${fx(predVal,isHct?1:2)} ${unit} (< target ${fx(tgtVal,1)} ${unit}). Pertimbangkan RAP/VAP minimal ${fx(Math.abs(diff),0)} mL, mengecilkan sirkuit, atau menambah PRBC.`;
+   } else if(hasCurPrime){
+     note=`AMAN: Volume priming saat ini (${fx(i.prime,0)} mL) masih dalam batas aman (sisa margin ${fx(diff,0)} mL di bawah batas maksimum ${fx(p,0)} mL). Prediksi ${lbl} awal bypass ${fx(predVal,isHct?1:2)} ${unit} memenuhi target ≥ ${fx(tgtVal,1)} ${unit}.`;
+   } else {
+     note=`Volume prime melebihi ${fx(p,0)} mL akan menurunkan ${lbl} di bawah target ${fx(tgtVal,1)} ${unit} tanpa penambahan PRBC.`;
+   }
+   return{st:(p<=0||over)?'warn':'ok',rows,note};
+ }},
 
 {t:'Oxygen Dynamic Equations (GDP)',needExtra:true,ic:'M12 4v9M12 8c-3 0-6 3-6 8 0 2 1 3 3 3s3-1 3-3M12 8c3 0 6 3 6 8 0 2-1 3-3 3s-3-1-3-3',
  in:[H,W,HB,{k:'sa',l:'SaO₂',u:'%',v:99},{k:'sv',l:'SvO₂',u:'%',v:75},{k:'pa',l:'PaO₂',u:'mmHg',v:200},{k:'pv',l:'PvO₂',u:'mmHg',v:40},{k:'q',l:'Blood Flow Rate',u:'lpm',v:4.5,sp:.1}],
@@ -377,11 +421,14 @@ const M=[
    const aAlt=pickArtT12(q,i.tip==='straight'?'angled':'straight',c).hit;
    const v=pickVenT13(i.w);
    const artTxt=a?`${a.fr} Fr (${a.mm} mm)`:'> batas tabel';
-   const venRows=i.vmode==='two'
-     ?[R('Vena Two Cannula · SVC (Straight)',v.twoSvc+' Fr','',1),R('Vena Two Cannula · IVC (Straight)',v.twoIvc+' Fr','',1)]
-     :i.vmode==='three'
-     ?[R('Vena Three Cannula · SVC (Angled)',v.threeSvc+' Fr','',1),R('Vena Three Cannula · IVC (Angled)',v.threeIvc+' Fr','',1),R('Vena Three Cannula · RA (Straight)',v.threeRa+' Fr','',1)]
-     :[R('Vena Single-stage (Straight)',v.single+' Fr','',1),R('Vena Two-stage (Straight)',v.twoStage==='—'?'Tidak tersedia (<20 kg)':v.twoStage+' Fr','',1),R('Vena Femoral (Straight)',v.femoral+' Fr','')];
+   const venRows=[
+     R('Vena · IVC (Two / Three Cannula)',`${v.twoIvc} Fr / ${v.threeIvc} Fr`,'',i.vmode!=='single'),
+     R('Vena · SVC (Two / Three Cannula)',`${v.twoSvc} Fr / ${v.threeSvc} Fr`,'',i.vmode!=='single'),
+     R('Vena · RA (Three Cannula)',`${v.threeRa} Fr`,'',i.vmode==='three'),
+     R('Vena · Single-stage (Straight)',`${v.single} Fr`,'',i.vmode==='single'),
+     R('Vena · Double-stage / Two-stage',v.twoStage==='—'?'Tidak tersedia (<20 kg)':`${v.twoStage} Fr`,'',i.vmode==='single'),
+     R('Vena · Femoral (Straight)',`${v.femoral} Fr`,'')
+   ];
    const tbl=i.vmode==='single'
      ?{
        top:`PANDUAN UKURAN KANULA ARTERI BERDASARKAN TARGET BFR (${tipName.toUpperCase()}) & RINGKASAN KANULA VENA BERDASARKAN BERAT BADAN`,
@@ -547,6 +594,13 @@ function renderAutoSummary() {
   const bfr22 = bActive * 2.2;
   const bfrKg = (wVal * prof.flowKg) / 1000;
   const cn = canRec(bfr24, wVal), hepD = wVal * HEPK;
+  const hbVal = num(P.hb), thbVal = num(P.targetHb) > 0 ? num(P.targetHb) : 8, vpVal = num(P.prime);
+  const canCheckPrime = hbVal > 0 && thbVal > 0 && vpVal >= 0;
+  const maxPrime = canCheckPrime ? ebv * (hbVal - thbVal) / thbVal : NaN;
+  const primeDiff = canCheckPrime ? maxPrime - vpVal : NaN;
+  const predHb = canCheckPrime ? (ebv * hbVal) / (ebv + vpVal) : NaN;
+  const predHct = predHb * 3;
+  const primeOver = canCheckPrime && (maxPrime <= 0 || vpVal > maxPrime);
 
   box.innerHTML = `
   <div class="bg-white rounded-2xl border-2 border-teal-600/30 shadow-sm p-4 sm:p-5">
@@ -584,11 +638,65 @@ function renderAutoSummary() {
         <div class="text-[11px] text-slate-400 mt-0.5">Protamin ${fx(hepD*.8/100,0)}–${fx(hepD/100,0)} mg</div>
       </div>
       <div class="bg-slate-50 rounded-xl p-3 border border-slate-200/80">
-        <div class="text-xs text-slate-500 font-semibold">Panduan Ukuran Kanula Arteri &amp; Vena</div>
-        <div class="text-xl font-extrabold text-teal-700 mt-0.5">A ${cn.a?cn.a.fr:'—'} · V ${cn.s||'—'} <span class="text-xs font-normal text-slate-500">Fr</span></div>
-        <div class="text-[11px] text-slate-400 mt-0.5">Straight A: ${cn.aStr?cn.aStr.fr+' Fr':'—'} · 2-stage: ${cn.t||'—'}</div>
+        <div class="text-xs text-slate-500 font-semibold">Rekomendasi Kanula Arteri (BFR ${fx(bfr24)} lpm)</div>
+        <div class="text-lg font-extrabold text-teal-700 mt-0.5">Angled: ${cn.a?cn.a.fr+' Fr ('+cn.a.mm+' mm)':'—'}</div>
+        <div class="text-[11px] text-slate-500 mt-0.5">Straight tip: <b>${cn.aStr?cn.aStr.fr+' Fr ('+cn.aStr.mm+' mm)':'—'}</b></div>
       </div>
     </div>
+    <div class="mt-3 bg-slate-50 rounded-xl p-3 border border-slate-200/80">
+      <div class="flex items-center justify-between gap-2 mb-2">
+        <span class="text-xs font-bold text-slate-700">Rekomendasi Kanula Vena &amp; Arteri (BB ${wVal} kg · ${cn.v.band})</span>
+        <a href="#m14" class="text-[11px] font-bold text-teal-700 hover:underline">Detail Tabel →</a>
+      </div>
+      <div class="grid grid-cols-2 sm:grid-cols-3 gap-x-3 gap-y-1.5 text-xs">
+        <div class="flex justify-between items-center bg-white rounded-lg px-2.5 py-1.5 border border-slate-200/70">
+          <span class="text-slate-500 font-semibold">IVC <span class="text-[10px] font-normal">(2 / 3-can)</span></span>
+          <b class="text-slate-900">${cn.v.twoIvc} / ${cn.v.threeIvc} Fr</b>
+        </div>
+        <div class="flex justify-between items-center bg-white rounded-lg px-2.5 py-1.5 border border-slate-200/70">
+          <span class="text-slate-500 font-semibold">SVC <span class="text-[10px] font-normal">(2 / 3-can)</span></span>
+          <b class="text-slate-900">${cn.v.twoSvc} / ${cn.v.threeSvc} Fr</b>
+        </div>
+        <div class="flex justify-between items-center bg-white rounded-lg px-2.5 py-1.5 border border-slate-200/70">
+          <span class="text-slate-500 font-semibold">RA <span class="text-[10px] font-normal">(3-can)</span></span>
+          <b class="text-slate-900">${cn.v.threeRa} Fr</b>
+        </div>
+        <div class="flex justify-between items-center bg-white rounded-lg px-2.5 py-1.5 border border-slate-200/70">
+          <span class="text-slate-500 font-semibold">Single stage</span>
+          <b class="text-teal-700">${cn.v.single} Fr</b>
+        </div>
+        <div class="flex justify-between items-center bg-white rounded-lg px-2.5 py-1.5 border border-slate-200/70">
+          <span class="text-slate-500 font-semibold">Double stage</span>
+          <b class="text-teal-700">${cn.v.twoStage==='—'?'—':cn.v.twoStage+' Fr'}</b>
+        </div>
+        <div class="flex justify-between items-center bg-white rounded-lg px-2.5 py-1.5 border border-slate-200/70">
+          <span class="text-slate-500 font-semibold">Arteri <span class="text-[10px] font-normal">(Ang/Str)</span></span>
+          <b class="text-teal-700">${cn.a?cn.a.fr:'—'} / ${cn.aStr?cn.aStr.fr:'—'} Fr</b>
+        </div>
+      </div>
+    </div>
+    ${canCheckPrime ? `
+    <div class="mt-3 rounded-xl p-3 border-2 ${primeOver ? 'bg-rose-50 border-crimson text-rose-900' : 'bg-teal-50 border-teal-600/40 text-teal-900'}">
+      <div class="flex flex-wrap items-center justify-between gap-1.5">
+        <span class="text-xs font-extrabold uppercase tracking-wide">${primeOver ? '⚠️ Peringatan Batas Aman Priming' : '✅ Volume Priming Dalam Batas Aman'}</span>
+        <span class="text-xs font-bold px-2 py-0.5 rounded-full ${primeOver ? 'bg-rose-200/80 text-rose-950' : 'bg-teal-200/70 text-teal-950'}">Target Hb ≥ ${fx(thbVal,1)} g/dL (Hct ≥ ${fx(thbVal*3,0)}%)</span>
+      </div>
+      <div class="mt-1.5 grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
+        <div>
+          <span class="opacity-75 block">Maks. Prime Aman</span>
+          <b class="text-sm">${maxPrime <= 0 ? '0 mL' : fx(maxPrime,0) + ' mL'}</b>
+        </div>
+        <div>
+          <span class="opacity-75 block">Prime Saat Ini (${vpVal} mL)</span>
+          <b class="text-sm">${primeOver ? 'Melebihi +' + fx(Math.abs(primeDiff),0) + ' mL' : 'Sisa margin ' + fx(primeDiff,0) + ' mL'}</b>
+        </div>
+        <div class="col-span-2 sm:col-span-1">
+          <span class="opacity-75 block">Prediksi Hb / Hct Awal</span>
+          <b class="text-sm">${fx(predHb,1)} g/dL (~${fx(predHct,0)}%)</b>
+        </div>
+      </div>
+      ${primeOver ? `<p class="mt-1.5 text-[11px] leading-snug">Volume sirkuit saat ini berisiko menurunkan Hb di bawah ${fx(thbVal,1)} g/dL. Pertimbangkan <b>RAP/VAP minimal ${fx(Math.max(0, vpVal - Math.max(0, maxPrime)),0)} mL</b>, pengecilan sirkuit, atau penambahan PRBC. <a href="#m7" class="underline font-bold">Buka Detail Cek Prime →</a></p>` : ''}
+    </div>` : ''}
   </div>`;
 }
 
@@ -657,6 +765,10 @@ function home(){
         <label class="block text-xs font-bold text-slate-600 mb-1">Volume Priming Sirkuit</label>
         <span class="relative block"><input id="p_prime" type="text" inputmode="decimal" pattern="[0-9.,]*" autocomplete="off" value="${P.prime}" class="${IC} text-right pr-16"><span class="absolute right-2 top-1/2 -translate-y-1/2 rounded bg-slate-100 px-1.5 py-0.5 text-xs font-semibold text-slate-600 pointer-events-none">mL</span></span>
       </div>
+      <div>
+        <label class="block text-xs font-bold text-slate-600 mb-1">Target Minimum Hb CPB</label>
+        <span class="relative block"><input id="p_targetHb" type="text" inputmode="decimal" pattern="[0-9.,]*" autocomplete="off" value="${P.targetHb}" class="${IC} text-right pr-16"><span class="absolute right-2 top-1/2 -translate-y-1/2 rounded bg-slate-100 px-1.5 py-0.5 text-xs font-semibold text-slate-600 pointer-events-none">g/dL</span></span>
+      </div>
     </div>
     <div class="mt-3 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
       <span class="text-xs font-bold text-slate-600">Acuan EBV Global:</span>
@@ -710,6 +822,7 @@ function home(){
   bindDec('p_w', 'w');
   bindDec('p_h', 'h');
   bindDec('p_hb', 'hb');
+  bindDec('p_targetHb', 'targetHb');
   bindDec('p_prime', 'prime');
 
   document.querySelectorAll('[data-global-ebv]').forEach(btn => {
@@ -721,7 +834,7 @@ function home(){
   });
 
   $('#resetPatient').onclick = () => {
-    P = { nama:'', rm:'', usia:45, unitUsia:'thn', sex:'M', w:70, h:170, hb:12, prime:1500, ebvRef:'castaneda' };
+    P = { nama:'', rm:'', usia:45, unitUsia:'thn', sex:'M', w:70, h:170, hb:12, targetHb:8, prime:1500, ebvRef:'castaneda' };
     saveP();
     home();
   };
@@ -903,8 +1016,8 @@ function printAll(ret){
  <p class="text-center text-xs mb-3">Dicetak: ${new Date().toLocaleString('id-ID')}</p>
  <div class="grid grid-cols-2 gap-2 mb-1 text-xs border border-black p-2"><div><b>Nama Pasien:</b> ${P.nama||'______________________'}</div><div><b>No. RM:</b> ${P.rm||'______________________'}</div><div><b>Usia / JK:</b> ${usia}</div><div><b>Profil:</b> ${pr.label}</div></div>
  ${h3('Antropometri & Aliran')}<table class="w-full border-collapse">${row('Berat Badan / Tinggi Badan',`${w} kg / ${h} cm`)}${row('BSA ('+pr.bsaFormula+')',fx(b)+' m²')}${row('Estimated Blood Volume ('+pr.bv+' mL/kg)',fx(ebv,0)+' mL')}${row('Target BFR CI 2.2–2.4',fx(q22)+'–'+fx(q24)+' lpm')}${row('BFR by Weight ('+pr.flowKg+' mL/kg/mnt)',fx(qkg)+' lpm')}</table>
- ${h3('Rekomendasi Kanula (Arteri berdasarkan BFR '+fx(q24)+' lpm · Vena berdasarkan BB '+w+' kg)')}<table class="w-full border-collapse">${row('Arteri Angled tip (Edwards)',lb(cn.a))}${row('Arteri Straight tip (DLP/Medtronic)',lb(cn.aStr))}${row('Vena Single-stage / Two-stage',`${cn.s} Fr / ${cn.t==='—'?'n/a':cn.t+' Fr'}`)}${row('Vena Two Cannula (SVC / IVC)',`${cn.v.twoSvc} Fr / ${cn.v.twoIvc} Fr`)}</table>
- ${h3('Estimasi Hemodilusi Dasar')}<table class="w-full border-collapse">${row('Hb Awal / Priming',ok?hb+' g/dL / '+vp+' mL':'—')}${row('Hb Sirkulasi Post-Dilusi',ok?fx(circ)+' g/dL':'—')}${row('Penurunan Hb',ok?fx(hb-circ)+' g/dL ('+fx((1-circ/hb)*100,0)+'%)':'—')}</table>
+ ${h3('Rekomendasi Kanula (Arteri berdasarkan BFR '+fx(q24)+' lpm · Vena berdasarkan BB '+w+' kg)')}<table class="w-full border-collapse">${row('Arteri Angled tip (Edwards)',lb(cn.a))}${row('Arteri Straight tip (DLP/Medtronic)',lb(cn.aStr))}${row('Vena IVC (Two / Three Cannula)',`${cn.v.twoIvc} Fr / ${cn.v.threeIvc} Fr`)}${row('Vena SVC (Two / Three Cannula)',`${cn.v.twoSvc} Fr / ${cn.v.threeSvc} Fr`)}${row('Vena RA (Three Cannula)',`${cn.v.threeRa} Fr`)}${row('Vena Single-stage / Double-stage',`${cn.s} Fr / ${cn.t==='—'?'n/a':cn.t+' Fr'}`)}</table>
+ ${(()=>{const thb=num(P.targetHb)>0?num(P.targetHb):8,pmax=ok?ebv*(hb-thb)/thb:NaN,pdiff=ok?pmax-vp:NaN,pstat=!ok?'—':(pmax<=0||vp>pmax?`MELEBIHI BATAS (+${fx(Math.abs(pdiff),0)} mL dari maks ${fx(Math.max(0,pmax),0)} mL)`:`AMAN (sisa margin ${fx(pdiff,0)} mL dari maks ${fx(pmax,0)} mL)`);return `${h3('Estimasi Hemodilusi & Batas Aman Priming (Target Hb ≥ '+fx(thb,1)+' g/dL)')}<table class="w-full border-collapse">${row('Hb Awal / Priming Saat Ini',ok?hb+' g/dL / '+vp+' mL':'—')}${row('Max Allowable Priming Volume',ok?fx(Math.max(0,pmax),0)+' mL':'—')}${row('Status Batas Aman Priming',pstat)}${row('Hb Sirkulasi Post-Dilusi',ok?fx(circ)+' g/dL':'—')}${row('Penurunan Hb',ok?fx(hb-circ)+' g/dL ('+fx((1-circ/hb)*100,0)+'%)':'—')}</table>`})()}
  ${h3('Heparin & Protamin (default '+HEPK+' IU/kg; rentang 300–400)')}<table class="w-full border-collapse">${row('Initial Heparin Dose',fx(hep,0)+' IU ('+fx(hep/1000,1)+' mL @1000 IU/mL)')}${row('Rentang 300–400 IU/kg',fx(w*300,0)+'–'+fx(w*400,0)+' IU')}${row('Protamin 0.8–1.0 mg/100 IU',fx(hep*.8/100,0)+'–'+fx(hep/100,0)+' mg')}</table>
  <div class="grid grid-cols-2 gap-6 mt-8 text-xs"><div class="border-t border-black pt-1">Perfusionis</div><div class="border-t border-black pt-1">Ahli Bedah / Anestesi</div></div>
  <p class="text-xs mt-4 pt-2 border-t border-black">Alat bantu edukasi/kalkulasi klinis. Nilai default (Hb, priming, kapasitas kanula) harus diverifikasi klinisi/perfusionis sesuai protokol institusi.</p>`;
