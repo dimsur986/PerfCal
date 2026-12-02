@@ -1039,6 +1039,7 @@ function preview(){if(!last&&!run())return;const{i,c,r,t}=last;
  ${h3('Konstanta yang Dipakai')}<table class="w-full border-collapse">${rows(cur.adv,c)}</table>
  ${h3('Hasil Kalkulasi')}<table class="w-full border-collapse">${r.rows.map(x=>`<tr><td class="border border-black p-1">${x.l}</td><td class="border border-black p-1 text-right font-bold">${x.v} ${x.u||''}</td></tr>`).join('')}</table>
  ${tbl(r.tbl,1)}
+ ${tmBlock(0)}
  ${h3('Catatan Klinis')}<p>${r.note}</p>
  <p class="text-xs mt-6 pt-2 border-t border-black">Alat bantu edukasi/kalkulasi klinis. Verifikasi akhir oleh klinisi/perfusionis sesuai protokol institusi.</p>`;
  $('#modal').classList.remove('hidden')}
@@ -1070,6 +1071,7 @@ function printAll(ret){
  ${h3('Rekomendasi Kanula (Arteri berdasarkan BFR '+fx(q24)+' lpm · Vena berdasarkan BB '+w+' kg)')}<table class="w-full border-collapse">${row('Arteri Angled tip (Edwards)',lb(cn.a))}${row('Arteri Straight tip (DLP/Medtronic)',lb(cn.aStr))}${row('Vena IVC (Two / Three Cannula)',`${cn.v.twoIvc} Fr / ${cn.v.threeIvc} Fr`)}${row('Vena SVC (Two / Three Cannula)',`${cn.v.twoSvc} Fr / ${cn.v.threeSvc} Fr`)}${row('Vena RA (Three Cannula)',`${cn.v.threeRa} Fr`)}${row('Vena Single-stage / Double-stage',`${cn.s} Fr / ${cn.t==='—'?'n/a':cn.t+' Fr'}`)}</table>
  ${(()=>{const thb=num(P.targetHb)>0?num(P.targetHb):8,pmax=ok?ebv*(hb-thb)/thb:NaN,pdiff=ok?pmax-vp:NaN,pstat=!ok?'—':(pmax<=0||vp>pmax?`MELEBIHI BATAS (+${fx(Math.abs(pdiff),0)} mL dari maks ${fx(Math.max(0,pmax),0)} mL)`:`AMAN (sisa margin ${fx(pdiff,0)} mL dari maks ${fx(pmax,0)} mL)`);return `${h3('Estimasi Hemodilusi & Batas Aman Priming (Target Hb ≥ '+fx(thb,1)+' g/dL)')}<table class="w-full border-collapse">${row('Hb Awal / Priming Saat Ini',ok?hb+' g/dL / '+vp+' mL':'—')}${row('Max Allowable Priming Volume',ok?fx(Math.max(0,pmax),0)+' mL':'—')}${row('Status Batas Aman Priming',pstat)}${row('Hb Sirkulasi Post-Dilusi',ok?fx(circ)+' g/dL':'—')}${row('Penurunan Hb',ok?fx(hb-circ)+' g/dL ('+fx((1-circ/hb)*100,0)+'%)':'—')}</table>`})()}
  ${h3('Heparin & Protamin (default '+HEPK+' IU/kg; rentang 300–400)')}<table class="w-full border-collapse">${row('Initial Heparin Dose',fx(hep,0)+' IU ('+fx(hep/1000,1)+' mL @1000 IU/mL)')}${row('Rentang 300–400 IU/kg',fx(w*300,0)+'–'+fx(w*400,0)+' IU')}${row('Protamin 0.8–1.0 mg/100 IU',fx(hep*.8/100,0)+'–'+fx(hep/100,0)+' mg')}</table>
+ ${ret?'':tmBlock(0)}
  <div class="grid grid-cols-2 gap-6 mt-8 text-xs"><div class="border-t border-black pt-1">Perfusionis</div><div class="border-t border-black pt-1">Ahli Bedah / Anestesi</div></div>
  <p class="text-xs mt-4 pt-2 border-t border-black">Alat bantu edukasi/kalkulasi klinis. Nilai default (Hb, priming, kapasitas kanula) harus diverifikasi klinisi/perfusionis sesuai protokol institusi.</p>`;
  if(ret)return html;$('#paper').innerHTML=html;$('#modal').classList.remove('hidden')}
@@ -1097,11 +1099,11 @@ function previewAll(){
  const inc=BK.filter(e=>e.inc),cv=COVER?printAll(true):'',B='rounded bg-slate-200 px-3 py-2 font-bold';
  $('#paper').innerHTML=`<div class="noprint border-2 border-dashed border-slate-400 rounded-lg p-3 mb-4 text-xs">
   <div class="font-bold text-sm mb-2">Pratinjau Cetak Semua · ${inc.length} dari ${BK.length} modul dipilih</div>
-  <div class="flex flex-wrap gap-x-4 gap-y-1 mb-2"><label class="flex items-center gap-1.5"><input type="checkbox" data-cover ${COVER?'checked':''}> Sertakan Ringkasan Pra-CPB</label><label class="flex items-center gap-1.5"><input type="checkbox" data-compact ${COMPACT?'checked':''}> Mode hemat kertas (font kecil, 2 kolom)</label><label class="flex items-center gap-1.5"><input type="checkbox" data-cons ${CONS?'checked':''}> Sertakan tabel konstanta</label></div>
+  <div class="flex flex-wrap gap-x-4 gap-y-1 mb-2"><label class="flex items-center gap-1.5"><input type="checkbox" data-cover ${COVER?'checked':''}> Sertakan Ringkasan Pra-CPB</label><label class="flex items-center gap-1.5"><input type="checkbox" data-compact ${COMPACT?'checked':''}> Mode hemat kertas (font kecil, 2 kolom)</label><label class="flex items-center gap-1.5"><input type="checkbox" data-cons ${CONS?'checked':''}> Sertakan tabel konstanta</label><label class="flex items-center gap-1.5"><input type="checkbox" data-tmp ${TMP?'checked':''}> Sertakan Catatan Waktu CPB / Cross-clamp / Plegi</label></div>
   <div class="flex flex-wrap gap-2 mb-2"><button data-addall class="${B}">＋ Tambahkan semua modul yang belum ada (nilai saat ini/default)</button><button data-clear class="${B}">Kosongkan</button></div>
   ${BK.length?BK.map((e,j)=>`<div class="flex items-center gap-2 py-1 border-t border-slate-300"><label class="flex-1 flex items-center gap-2"><input type="checkbox" data-inc="${j}" ${e.inc?'checked':''}> ${e.k+1}. ${M[e.k].t}${e.d?' <i>(default)</i>':''}</label><button data-rm="${j}" class="${B}">Hapus</button></div>`).join(''):'<p>Belum ada modul. Buka modul → “Tambah ke Lembar Cetak”, atau gunakan tombol tambah semua di atas.</p>'}
   <p class="mt-2">Modul bertanda <i>(default)</i> memakai nilai bawaan: periksa dulu. Lalu tekan <b>Cetak / Simpan PDF</b>; Esc untuk menutup.</p></div>
- ${cv?`<div style="${COMPACT?'font-size:10px;line-height:1.3;margin-bottom:8px':(inc.length?'break-after:page':'')}">${cv}</div>`:''}<div style="${COMPACT?'column-count:2;column-gap:12px':''}">${inc.map(sec).join('')}</div>`;
+ ${cv?`<div style="${COMPACT?'font-size:10px;line-height:1.3;margin-bottom:8px':(inc.length?'break-after:page':'')}">${cv}</div>`:''}${TMP?`<div style="break-inside:avoid;margin-bottom:8px;${COMPACT?'font-size:10px;line-height:1.3':''}">${tmBlock(COMPACT)}</div>`:''}<div style="${COMPACT?'column-count:2;column-gap:12px':''}">${inc.map(sec).join('')}</div>`;
  $('#pgs').textContent=COMPACT?'@page{margin:8mm}':'';
  $('#modal').classList.remove('hidden')}
 $('#paper').onclick=e=>{const d=e.target.dataset;
@@ -1112,17 +1114,61 @@ $('#paper').onchange=e=>{const t=e.target,d=t.dataset;
  if(d.inc!==undefined){BK[+d.inc].inc=t.checked?1:0;bkSave();previewAll()}
  else if(d.cover!==undefined){COVER=t.checked;previewAll()}
  else if(d.compact!==undefined){COMPACT=t.checked;previewAll()}
- else if(d.cons!==undefined){CONS=t.checked;previewAll()}};
+ else if(d.cons!==undefined){CONS=t.checked;previewAll()}
+ else if(d.tmp!==undefined){TMP=t.checked;previewAll()}};
+
+
+// ===== Blok Catatan Waktu Intra-CPB (untuk cetak) =====
+let TMP=true;
+function tmBlock(cm){
+ const P1=cm?'p-0.5 text-[9px]':'p-1',B='border border-black '+P1,
+ ck=ms=>ms?new Date(ms).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit',second:'2-digit'}):'________',
+ du=ms=>ms>0?tf(ms)+' ('+fx(ms/60000,1)+' mnt)':'________',
+ row=(l,s,e,d,bold)=>`<tr><td class="${B}">${l}</td><td class="${B} text-center">${s}</td><td class="${B} text-center">${e}</td><td class="${B} text-center ${bold?'font-bold':''}">${d}</td></tr>`,
+ main=k=>{const t=TM[k],ms=tms(k);return row('Lama '+t.l,ck(t.st),t.t0?'berjalan':ck(t.en),du(ms),1)},
+ cp=TM.cp,lg=cp.log||[],run=tms('cp'),n=lg.length+(run>0?1:0),
+ all=lg.map(x=>x.ms).concat(run>0?[run]:[]),
+ avg=all.length?all.reduce((a,b)=>a+b,0)/all.length:0,
+ cpr=lg.map((x,j)=>row('Interval Plegi ke-'+(j+1),ck(x.s),ck(x.e),du(x.ms))).join('')
+  +(run>0?row('Interval Plegi ke-'+(lg.length+1)+(cp.t0?' (berjalan)':' (dijeda)'),ck(cp.st),cp.t0?'berjalan':ck(cp.en),du(run)):'')
+  +(n?'':row('Interval Plegi ke-1','________','________','________')),
+ sum=n?row('Rata-rata interval plegi ('+n+' interval)','','',du(avg),1):'';
+ return `<h3 class="font-bold ${cm?'text-[11px] mt-1':'mt-4'} mb-1">Catatan Waktu Intra-CPB</h3>
+ <table class="w-full border-collapse"><thead><tr><th class="${B} bg-slate-100 text-left">Parameter</th><th class="${B} bg-slate-100">Mulai (jam)</th><th class="${B} bg-slate-100">Selesai (jam)</th><th class="${B} bg-slate-100">Durasi</th></tr></thead><tbody>${main('cpb')}${main('xc')}${cpr}${sum}</tbody></table>
+ <p class="${cm?'text-[8px]':'text-[10px]'} mt-0.5">Dicatat otomatis dari timer; durasi diambil saat pratinjau dibuka. Isi manual bila kolom kosong.${TM.xc.al>0?' Alarm cross-clamp diatur pada '+TM.xc.al+' menit'+(TM.xc.fd?' (telah berbunyi).':'.'):''}</p>`}
 
 // ===== Timer intra-CPB =====
-const TM={cpb:{l:'CPB',ms:0,t0:0},xc:{l:'Cross-clamp',ms:0,t0:0},cp:{l:'Interval Plegi',ms:0,t0:0}};
+const TM={cpb:{l:'CPB',ms:0,t0:0,st:0,en:0},xc:{l:'Cross-clamp',ms:0,t0:0,st:0,en:0,al:0,fd:0},cp:{l:'Interval Plegi',ms:0,t0:0,st:0,en:0,log:[]}};
 try{const sv=JSON.parse(localStorage.getItem('perf_tm'));if(sv)for(const k in TM)if(sv[k])Object.assign(TM[k],sv[k])}catch(e){}
 const tms=k=>TM[k].ms+(TM[k].t0?Date.now()-TM[k].t0:0),
 tf=ms=>{const s=Math.floor(ms/1000),p=n=>String(n).padStart(2,'0'),h=Math.floor(s/3600);return(h?h+':':'')+p(Math.floor(s%3600/60))+':'+p(s%60)};
-$('#tbar>div').innerHTML=Object.keys(TM).map(k=>`<div class="flex flex-col sm:flex-row sm:items-center gap-0.5 sm:gap-2"><div class="flex items-center justify-between sm:justify-start gap-1"><span class="text-[11px] text-slate-400 font-semibold truncate">${TM[k].l}</span><button data-tm="${k}" data-a="r" class="text-slate-500 hover:text-slate-200 px-1 text-xs leading-none" title="Reset ${TM[k].l}" aria-label="Reset ${TM[k].l}">↺</button></div><button data-tm="${k}" data-a="t" class="tmt" aria-label="Start/Pause ${TM[k].l}"><span class="ic text-xs">▶</span><span id="tv_${k}" class="font-mono text-base sm:text-lg font-extrabold tabular-nums"></span></button></div>`).join('');
-function tmr(){for(const k in TM){const ms=tms(k),el=$('#tv_'+k);el.textContent=tf(ms);el.style.color=k==='cp'&&TM[k].t0&&ms>=CPA*60000?'#FB7185':TM[k].t0?'#5EEAD4':'';$('[data-tm="'+k+'"][data-a="t"] .ic').textContent=TM[k].t0?'⏸':'▶'}}
-$('#tbar').onclick=e=>{const b=e.target.closest('[data-tm]');if(!b)return;const t=TM[b.dataset.tm];
- if(b.dataset.a==='t'){if(t.t0){t.ms+=Date.now()-t.t0;t.t0=0}else t.t0=Date.now()}else{t.ms=0;t.t0=0}
+$('#tbar>div').innerHTML=Object.keys(TM).map(k=>`<div class="flex flex-col sm:flex-row sm:items-center gap-0.5 sm:gap-2"><div class="flex items-center justify-between sm:justify-start gap-1"><span class="text-[11px] text-slate-400 font-semibold truncate">${TM[k].l}</span><button data-tm="${k}" data-a="r" class="text-slate-500 hover:text-slate-200 px-1 text-xs leading-none" title="Reset ${TM[k].l}" aria-label="Reset ${TM[k].l}">↺</button>${k==='xc'?`<button data-tm="xc" data-a="al" id="xal" class="text-slate-400 hover:text-amber-300 px-1 text-[11px] font-bold leading-none" title="Atur alarm cross-clamp" aria-label="Atur alarm cross-clamp"></button>`:''}</div><button data-tm="${k}" data-a="t" class="tmt" aria-label="Start/Pause ${TM[k].l}"><span class="ic text-xs">▶</span><span id="tv_${k}" class="font-mono text-base sm:text-lg font-extrabold tabular-nums"></span></button></div>`).join('');
+// ===== Alarm cross-clamp =====
+let AC=null,almIv=null,almT0=0;
+const audioOn=()=>{try{if(!AC)AC=new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume()}catch(e){}};
+function beep(){if(AC){try{[0,.35,.7].forEach(d=>{const o=AC.createOscillator(),g=AC.createGain();o.type='square';o.frequency.value=d===.35?1040:880;g.gain.setValueAtTime(.0001,AC.currentTime+d);g.gain.exponentialRampToValueAtTime(.35,AC.currentTime+d+.02);g.gain.exponentialRampToValueAtTime(.0001,AC.currentTime+d+.28);o.connect(g);g.connect(AC.destination);o.start(AC.currentTime+d);o.stop(AC.currentTime+d+.3)})}catch(e){}}if(navigator.vibrate)navigator.vibrate([300,150,300])}
+function almStop(){clearInterval(almIv);almIv=null;const b=$('#almb');if(b)b.classList.add('hidden')}
+function almStart(){let b=$('#almb');
+ if(!b){b=document.createElement('div');b.id='almb';b.className='noprint fixed top-14 inset-x-3 z-[60] max-w-md mx-auto rounded-xl bg-rose-700 text-white shadow-2xl border-2 border-rose-300 p-3 flex items-center gap-3';
+  b.innerHTML='<div class="flex-1"><div class="font-extrabold text-base">⏰ ALARM CROSS-CLAMP</div><div id="almt" class="text-sm"></div></div><button id="almx" class="rounded-lg bg-white text-rose-800 font-bold px-4 min-h-[2.75rem]">Matikan</button>';
+  document.body.appendChild(b);$('#almx').onclick=almStop}
+ $('#almt').textContent='Waktu cross-clamp mencapai '+TM.xc.al+' menit ('+tf(tms('xc'))+').';
+ b.classList.remove('hidden');clearInterval(almIv);almT0=Date.now();beep();
+ almIv=setInterval(()=>{if(Date.now()-almT0>120000)almStop();else beep()},2500)}
+function alLbl(){const b=$('#xal');if(b)b.textContent=TM.xc.al>0?'🔔 '+TM.xc.al+"'":'🔕'}
+function tmr(){alLbl();const xt=TM.xc;if(xt.al>0&&xt.t0&&!xt.fd&&tms('xc')>=xt.al*60000){xt.fd=1;try{localStorage.setItem('perf_tm',JSON.stringify(TM))}catch(e){}almStart()}
+ for(const k in TM){const ms=tms(k),el=$('#tv_'+k);el.textContent=tf(ms);el.style.color=(k==='cp'&&TM[k].t0&&ms>=CPA*60000)||(k==='xc'&&TM.xc.al>0&&ms>=TM.xc.al*60000)?'#FB7185':TM[k].t0?'#5EEAD4':'';$('[data-tm="'+k+'"][data-a="t"] .ic').textContent=TM[k].t0?'⏸':'▶'}}
+$('#tbar').onclick=e=>{const b=e.target.closest('[data-tm]');if(!b)return;const k=b.dataset.tm,t=TM[k];audioOn();
+ if(b.dataset.a==='al'){const v=prompt('Alarm cross-clamp berbunyi setelah berapa menit?\n(isi 0 untuk menonaktifkan)',t.al||60);if(v===null)return;
+  const n=parseFloat(String(v).replace(',','.'));if(isNaN(n)||n<0){alert('Masukkan angka menit ≥ 0.');return}
+  t.al=Math.round(n*10)/10;t.fd=t.al>0&&tms('xc')>=t.al*60000?1:0;almStop();
+  try{localStorage.setItem('perf_tm',JSON.stringify(TM))}catch(e){}tmr();return}
+ if(b.dataset.a==='t'){if(t.t0){t.ms+=Date.now()-t.t0;t.t0=0;t.en=Date.now()}else{t.t0=Date.now();if(!t.st)t.st=t.t0;t.en=0}}
+ else{const cur=tms(k);
+  if(k==='cp'){if(cur>0){t.log=t.log||[];t.log.push({s:t.st||Date.now()-cur,e:Date.now(),ms:cur})}}
+  else if(cur>0&&!confirm('Reset timer '+t.l+'? Catatan waktu mulai/selesai akan terhapus.'))return;
+  t.ms=0;t.t0=0;t.st=0;t.en=0;t.fd=0;if(k==='xc')almStop();
+  if(k==='cpb')TM.cp.log=[]}
  try{localStorage.setItem('perf_tm',JSON.stringify(TM))}catch(e){}tmr()};
 tmr();setInterval(tmr,250);
 
