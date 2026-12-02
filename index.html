@@ -177,11 +177,11 @@ function getAutoProfile() {
   const yrs = getAgeYears();
   const ref = P.ebvRef === 'table29' ? 'table29' : 'castaneda';
   const ebvInfo = getEbvFactor(ref, P.w, P.sex);
-  if (yrs < (28/365)) return { label: 'Neonatus (< 28 hari)', bv: ebvInfo.factor, ebvInfo, bsaFormula: 'haycock', flowKg: 150, isPed: true };
-  if (yrs < 1) return { label: 'Bayi / Infant (< 1 thn)', bv: ebvInfo.factor, ebvInfo, bsaFormula: 'haycock', flowKg: 125, isPed: true };
-  if (yrs < 12) return { label: 'Anak (1–12 thn)', bv: ebvInfo.factor, ebvInfo, bsaFormula: 'haycock', flowKg: 110, isPed: true };
-  if (P.sex === 'F') return { label: 'Dewasa Wanita', bv: ebvInfo.factor, ebvInfo, bsaFormula: 'mosteller', flowKg: 100, isPed: false };
-  return { label: 'Dewasa Pria', bv: ebvInfo.factor, ebvInfo, bsaFormula: 'mosteller', flowKg: 100, isPed: false };
+  if (yrs < (28/365)) return { label: 'Neonatus (< 28 hari)', bv: ebvInfo.factor, ebvInfo, bsaFormula: 'dubois', flowKg: 150, isPed: true };
+  if (yrs < 1) return { label: 'Bayi / Infant (< 1 thn)', bv: ebvInfo.factor, ebvInfo, bsaFormula: 'dubois', flowKg: 125, isPed: true };
+  if (yrs < 12) return { label: 'Anak (1–12 thn)', bv: ebvInfo.factor, ebvInfo, bsaFormula: 'dubois', flowKg: 110, isPed: true };
+  if (P.sex === 'F') return { label: 'Dewasa Wanita', bv: ebvInfo.factor, ebvInfo, bsaFormula: 'dubois', flowKg: 100, isPed: false };
+  return { label: 'Dewasa Pria', bv: ebvInfo.factor, ebvInfo, bsaFormula: 'dubois', flowKg: 100, isPed: false };
 }
 
 function updateBadge() {
@@ -607,7 +607,7 @@ function renderAutoSummary() {
   }
   const bMost = bsa(wVal, hVal, 'mosteller');
   const bHay = bsa(wVal, hVal, 'haycock');
-  const bActive = prof.isPed ? bHay : bMost;
+  const bActive = bsa(wVal, hVal, 'dubois');
   const ebv = wVal * prof.bv;
   const bfr24 = bActive * 2.4;
   const bfr22 = bActive * 2.2;
@@ -628,14 +628,14 @@ function renderAutoSummary() {
         <span class="text-[11px] font-bold uppercase tracking-wider text-teal-700">Ringkasan Otomatis</span>
         <h3 class="text-base font-extrabold text-slate-900">${prof.label}</h3>
       </div>
-      <span class="text-xs bg-teal-50 text-teal-800 border border-teal-200/80 px-2.5 py-1 rounded-full font-semibold">${prof.isPed ? 'Haycock' : 'Mosteller'} · ${prof.bv} mL/kg</span>
+      <span class="text-xs bg-teal-50 text-teal-800 border border-teal-200/80 px-2.5 py-1 rounded-full font-semibold">Du Bois · ${prof.bv} mL/kg</span>
     </div>
 
     <div class="grid grid-cols-2 gap-2.5">
       <div class="bg-slate-50 rounded-xl p-3 border border-slate-200/70">
-        <div class="text-[11px] text-slate-500 font-semibold">BSA (${prof.isPed ? 'Haycock' : 'Mosteller'})</div>
+        <div class="text-[11px] text-slate-500 font-semibold">BSA (Du Bois)</div>
         <div class="text-xl sm:text-2xl font-extrabold text-teal-700 mt-0.5">${fx(bActive)} <span class="text-xs font-normal text-slate-500">m²</span></div>
-        <div class="text-[11px] text-slate-400 mt-0.5">${prof.isPed ? 'Mosteller: '+fx(bMost)+' m²' : 'Haycock: '+fx(bHay)+' m²'}</div>
+        <div class="text-[11px] text-slate-400 mt-0.5">Mosteller: ${fx(bMost)} m² · Haycock: ${fx(bHay)} m²</div>
       </div>
       <div class="bg-slate-50 rounded-xl p-3 border border-slate-200/70">
         <div class="text-[11px] text-slate-500 font-semibold">Estimated Blood Volume</div>
@@ -1066,7 +1066,7 @@ function printAll(ret){
  const html=`<h1 class="text-xl font-bold text-center">Perfusion Calculator · Ringkasan Pra-CPB</h1>
  <p class="text-center text-xs mb-3">Dicetak: ${new Date().toLocaleString('id-ID')}</p>
  <div class="grid grid-cols-2 gap-2 mb-1 text-xs border border-black p-2"><div><b>Nama Pasien:</b> ${P.nama||'______________________'}</div><div><b>No. RM:</b> ${P.rm||'______________________'}</div><div><b>Usia / JK:</b> ${usia}</div><div><b>Profil:</b> ${pr.label}</div></div>
- ${h3('Antropometri & Aliran')}<table class="w-full border-collapse">${row('Berat Badan / Tinggi Badan',`${w} kg / ${h} cm`)}${row('BSA ('+pr.bsaFormula+')',fx(b)+' m²')}${row('Estimated Blood Volume ('+pr.bv+' mL/kg)',fx(ebv,0)+' mL')}${row('Target BFR CI 2.2–2.4',fx(q22)+'–'+fx(q24)+' lpm')}${row('BFR by Weight ('+pr.flowKg+' mL/kg/mnt)',fx(qkg)+' lpm')}</table>
+ ${h3('Antropometri & Aliran')}<table class="w-full border-collapse">${row('Berat Badan / Tinggi Badan',`${w} kg / ${h} cm`)}${row('BSA (Du Bois)',fx(b)+' m²')}${row('Estimated Blood Volume ('+pr.bv+' mL/kg)',fx(ebv,0)+' mL')}${row('Target BFR CI 2.2–2.4',fx(q22)+'–'+fx(q24)+' lpm')}${row('BFR by Weight ('+pr.flowKg+' mL/kg/mnt)',fx(qkg)+' lpm')}</table>
  ${h3('Rekomendasi Kanula (Arteri berdasarkan BFR '+fx(q24)+' lpm · Vena berdasarkan BB '+w+' kg)')}<table class="w-full border-collapse">${row('Arteri Angled tip (Edwards)',lb(cn.a))}${row('Arteri Straight tip (DLP/Medtronic)',lb(cn.aStr))}${row('Vena IVC (Two / Three Cannula)',`${cn.v.twoIvc} Fr / ${cn.v.threeIvc} Fr`)}${row('Vena SVC (Two / Three Cannula)',`${cn.v.twoSvc} Fr / ${cn.v.threeSvc} Fr`)}${row('Vena RA (Three Cannula)',`${cn.v.threeRa} Fr`)}${row('Vena Single-stage / Double-stage',`${cn.s} Fr / ${cn.t==='—'?'n/a':cn.t+' Fr'}`)}</table>
  ${(()=>{const thb=num(P.targetHb)>0?num(P.targetHb):8,pmax=ok?ebv*(hb-thb)/thb:NaN,pdiff=ok?pmax-vp:NaN,pstat=!ok?'—':(pmax<=0||vp>pmax?`MELEBIHI BATAS (+${fx(Math.abs(pdiff),0)} mL dari maks ${fx(Math.max(0,pmax),0)} mL)`:`AMAN (sisa margin ${fx(pdiff,0)} mL dari maks ${fx(pmax,0)} mL)`);return `${h3('Estimasi Hemodilusi & Batas Aman Priming (Target Hb ≥ '+fx(thb,1)+' g/dL)')}<table class="w-full border-collapse">${row('Hb Awal / Priming Saat Ini',ok?hb+' g/dL / '+vp+' mL':'—')}${row('Max Allowable Priming Volume',ok?fx(Math.max(0,pmax),0)+' mL':'—')}${row('Status Batas Aman Priming',pstat)}${row('Hb Sirkulasi Post-Dilusi',ok?fx(circ)+' g/dL':'—')}${row('Penurunan Hb',ok?fx(hb-circ)+' g/dL ('+fx((1-circ/hb)*100,0)+'%)':'—')}</table>`})()}
  ${h3('Heparin & Protamin (default '+HEPK+' IU/kg; rentang 300–400)')}<table class="w-full border-collapse">${row('Initial Heparin Dose',fx(hep,0)+' IU ('+fx(hep/1000,1)+' mL @1000 IU/mL)')}${row('Rentang 300–400 IU/kg',fx(w*300,0)+'–'+fx(w*400,0)+' IU')}${row('Protamin 0.8–1.0 mg/100 IU',fx(hep*.8/100,0)+'–'+fx(hep/100,0)+' mg')}</table>
