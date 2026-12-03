@@ -1,0 +1,1187 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Perfusion Calculator</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script>tailwind.config={darkMode:'class',theme:{extend:{colors:{teal:{50:'#F0FDFA',100:'#CCFBF1',600:'#0D9488',700:'#0D9488',800:'#0F766E'},crimson:'#BE123C'}}}}</script>
+<script>try{if(localStorage.getItem('perf_dark')==='1')document.documentElement.classList.add('dark')}catch(e){}</script>
+<style>
+@page{size:A4;margin:14mm}
+.stp{min-width:3rem;border-radius:.5rem;background:#CCFBF1;color:#0F766E;font-weight:800;font-size:1.5rem;line-height:1}
+.stp:active{background:#5EEAD4}
+.tmt{display:flex;align-items:center;justify-content:center;gap:.35rem;width:100%;min-height:2.5rem;padding:0 .4rem;border-radius:.5rem;background:#1E293B}
+.tmr{width:1.75rem;height:1.75rem;border-radius:.4rem;background:#1E293B;font-size:.8rem;line-height:1}
+.tmt:active,.tmr:active{background:#334155}
+@media(min-width:640px){.tmt{width:auto;padding:0 .75rem}.tmr{width:2.25rem;height:2.25rem}}
+#sbar{padding-bottom:calc(.625rem + env(safe-area-inset-bottom,0px))}
+#paper{overflow-x:auto}#paper table{word-break:break-word}
+@media(min-width:1024px){#sbar{display:none!important}}
+.dark body{background:#0B1120;color:#E5E7EB}
+.dark #app .bg-white,.dark #app .bg-slate-50{background:#111A2E}
+.dark #app .bg-slate-100,.dark #app .bg-slate-200,.dark #app .bg-slate-300,.dark #app .bg-slate-800{background:#1E293B}
+.dark #app .text-slate-900,.dark #app .text-slate-800,.dark #app .text-slate-700,.dark #app [class*="text-[#0F172A]"]{color:#F1F5F9}
+.dark #app .text-slate-600,.dark #app .text-slate-500,.dark #app .text-slate-400{color:#94A3B8}
+.dark #app .border-slate-100,.dark #app .border-slate-200,.dark #app .border-slate-300,.dark #app .border-slate-200\/80{border-color:#2A3855}
+.dark #app .divide-slate-100>:not([hidden])~:not([hidden]){border-color:#2A3855}
+.dark #app input,.dark #app select{background:#0B1120;color:#F1F5F9;border-color:#3B4A68}
+.dark #app .bg-teal-50,.dark #app .bg-teal-100,.dark .stp{background:#0F3A36;color:#99F6E4}
+.dark #app .text-teal-700,.dark #app .text-teal-800,.dark #app .text-teal-900{color:#5EEAD4}
+.dark #app .bg-amber-50,.dark #app .bg-amber-100{background:#3B2A08;color:#FCD34D}
+.dark #app .text-amber-900,.dark #app .text-amber-800{color:#FCD34D}
+.dark #app .bg-amber-200,.dark #app .bg-amber-300{background:#8A6410;color:#fff}
+.dark #app .bg-rose-50{background:#3B0F1A;color:#FDA4AF}
+.dark #app .text-rose-900{color:#FDA4AF}
+.dark #app .text-crimson{color:#FB7185}
+.dark #app .border-crimson{border-color:#FB7185}
+.tbl-axis-hit{background:#FEF3C7!important;color:#78350F!important;font-weight:700}
+.tbl-cell-hit{background:#F59E0B!important;color:#0F172A!important;font-weight:800;box-shadow:inset 0 0 0 2px #FDE68A}
+.tbl-norm{background:#CCFBF1!important;color:#0F766E!important}
+.dark .tbl-axis-hit{background:#452C06!important;color:#FDE68A!important}
+.dark .tbl-cell-hit{background:#D97706!important;color:#FFFFFF!important;box-shadow:inset 0 0 0 2px #FEF08A}
+.dark .tbl-norm{background:#0F3A36!important;color:#99F6E4!important}
+.lg-chip{display:inline-flex;align-items:center;gap:.35rem;padding:.15rem .5rem;border-radius:9999px;font-size:11px;font-weight:700;line-height:1.3}
+.lg-dot{width:.55rem;height:.55rem;border-radius:9999px;flex:none}
+.pf{border-bottom:1px solid #000;width:100%;padding:2px 0;background:transparent;outline:0}
+@media print{
+ body>*:not(#modal){display:none!important}
+ #modal{position:static!important;background:#fff!important;padding:0!important;overflow:visible!important}
+ .noprint{display:none!important}
+ #paper{overflow:visible!important;box-shadow:none!important;padding:0!important;max-width:none!important}
+}
+</style>
+<style id="pgs"></style>
+</head>
+<body class="bg-slate-50 text-slate-900 tabular-nums">
+<header class="bg-[#0F172A] text-white"><div class="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+ <div class="flex items-center gap-3">
+  <svg viewBox="0 0 24 24" class="w-9 h-9 text-teal-400" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>
+  <div><a href="#" class="text-2xl font-extrabold leading-tight">Perfusion Calculator</a><p class="text-xs text-slate-300">Alat bantu hitung perfusi klinis · 17 modul otomatis</p></div>
+ </div>
+ <div class="flex items-center gap-2"><span id="hbadge" class="hidden md:inline-block text-xs bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-teal-300 font-semibold"></span><button id="dk" class="rounded-lg bg-slate-800 border border-slate-600 px-3 text-xs font-bold min-h-[2.75rem]"></button></div>
+</div></header>
+<div id="tbar" class="sticky top-0 z-40 bg-[#0B1120] text-white border-b border-slate-700"><div class="max-w-7xl mx-auto px-3 py-1.5 grid grid-cols-3 gap-2 sm:flex sm:gap-6"></div></div>
+
+<div id="app" class="max-w-7xl mx-auto p-4 pb-10">
+  <main id="view"></main>
+ <footer class="mt-8 text-xs bg-amber-50 border border-amber-400 text-amber-900 rounded-lg p-3">
+  <b>Disclaimer:</b> Aplikasi ini hanya alat bantu edukasi dan kalkulasi klinis. Verifikasi akhir dan keputusan klinis tetap berada di tangan klinisi/perfusionis sesuai protokol institusi.
+ </footer>
+</div>
+
+<div id="modal" class="hidden fixed inset-0 z-50 bg-black/60 overflow-auto p-3">
+ <div class="max-w-3xl mx-auto">
+  <div class="noprint flex gap-2 mb-3">
+   <button id="bp" class="flex-1 rounded-lg bg-teal-700 text-white font-bold px-4 py-3">Cetak / Simpan PDF</button>
+   <button id="bc" class="rounded-lg bg-white font-bold px-4 py-3">Tutup</button>
+  </div>
+  <div id="paper" class="bg-white text-black p-3 sm:p-6 shadow-xl text-sm"></div>
+ </div>
+</div>
+
+<div id="sbar" class="hidden fixed bottom-0 inset-x-0 z-40 bg-[#0F172A] text-white border-t-2 border-teal-500 px-4 py-2.5"></div>
+
+<script>
+// Parser angka ramah iOS/Indonesia: menerima koma (,) maupun titik (.) serta spasi
+const $=s=>document.querySelector(s),
+num=v=>{
+  if(v===null||v===undefined)return NaN;
+  const s=String(v).trim().replace(/,/g,'.');
+  if(!s)return NaN;
+  const x=parseFloat(s);
+  return isFinite(x)?x:NaN;
+},
+fx=(x,d=2)=>Number(x).toFixed(d);
+
+// Normalisasi ketikan angka pada input desimal iOS (izinkan angka, koma, titik, minus)
+function bindDecimalInput(el, onUpdate){
+  el.addEventListener('input', ()=>{
+    const pos = el.selectionStart;
+    const raw = el.value;
+    // Ganti koma menjadi titik atau pertahankan tampilan rapi, bersihkan karakter non-numerik
+    let cleaned = raw.replace(/[^0-9.,-]/g, '');
+    // Cegah lebih dari satu pemisah desimal
+    const parts = cleaned.split(/[.,]/);
+    if (parts.length > 2) {
+      cleaned = parts[0] + '.' + parts.slice(1).join('');
+    }
+    if (cleaned !== raw) {
+      el.value = cleaned;
+      try { el.setSelectionRange(pos, pos); } catch(e) {}
+    }
+    if (onUpdate) onUpdate(cleaned);
+  });
+}
+
+const R=(l,v,u,b,c)=>({l,v,u,b,c});
+const bsa=(w,h,f)=>f=='dubois'?0.007184*w**.425*h**.725:f=='haycock'?0.024265*w**.5378*h**.3964:Math.sqrt(h*w/3600);
+const seq=(a,b,s)=>{if(b<a)throw Error('Nilai maksimum harus ≥ minimum');const r=[];for(let x=a;x<=b+1e-9&&r.length<40;x+=s)r.push(x);return r};
+const nearest=(arr,x)=>arr.reduce((m,v,j)=>Math.abs(v-x)<Math.abs(arr[m]-x)?j:m,0);
+
+// Global Patient State (Pintu Utama)
+let P = {
+  nama: '',
+  rm: '',
+  usia: 45,
+  unitUsia: 'thn', // 'thn' | 'bln' | 'hari'
+  sex: 'M',        // 'M' | 'F'
+  w: 70,
+  h: 170,
+  hb: 12,
+  targetHb: 8,
+  prime: 1500,
+  ebvRef: 'castaneda' // 'castaneda' | 'table29'
+};
+
+try {
+  const saved = JSON.parse(localStorage.getItem('perf_patient_v1'));
+  if (saved && typeof saved === 'object') P = {...P, ...saved};
+} catch(e) {}
+
+const saveP = () => {
+  try { localStorage.setItem('perf_patient_v1', JSON.stringify(P)); } catch(e) {}
+  updateBadge();
+};
+
+// Estimasi otomatis profil fisiologis berdasarkan Usia & Jenis Kelamin
+function getAgeYears() {
+  const u = num(P.usia);
+  if (!isFinite(u) || u < 0) return 30;
+  if (P.unitUsia === 'hari') return u / 365;
+  if (P.unitUsia === 'bln') return u / 12;
+  return u;
+}
+
+function getEbvFactor(ref, weightKg, sex) {
+  const w = num(weightKg);
+  const bw = isFinite(w) && w > 0 ? w : 0;
+  const isFemale = sex === 'F' || sex === 'female';
+  if (ref === 'table29') {
+    if (bw < 10) return { factor: 85, bandId: 't1', label: '< 10 kg', refName: 'EBV berdasarkan Berat Badan' };
+    if (bw < 20) return { factor: 80, bandId: 't2', label: '10 – <20 kg', refName: 'EBV berdasarkan Berat Badan' };
+    if (bw <= 45) return { factor: 75, bandId: 't3', label: '20 – 45 kg', refName: 'EBV berdasarkan Berat Badan' };
+    return isFemale
+      ? { factor: 60, bandId: 't5', label: '> 45 kg Dewasa (Wanita)', refName: 'EBV berdasarkan Berat Badan' }
+      : { factor: 70, bandId: 't4', label: '> 45 kg Dewasa (Pria)', refName: 'EBV berdasarkan Berat Badan' };
+  }
+  // Default: Tabel Castaneda
+  if (bw < 10) return { factor: 85, bandId: 'c1', label: 'BB < 10 kg', refName: 'Tabel Castaneda' };
+  if (bw < 20) return { factor: 80, bandId: 'c2', label: 'BB 10 – <20 kg', refName: 'Tabel Castaneda' };
+  if (bw < 30) return { factor: 75, bandId: 'c3', label: 'BB 20 – <30 kg', refName: 'Tabel Castaneda' };
+  if (bw < 40) return { factor: 70, bandId: 'c4', label: 'BB 30 – <40 kg', refName: 'Tabel Castaneda' };
+  return { factor: 65, bandId: 'c5', label: 'BB ≥ 40 kg', refName: 'Tabel Castaneda' };
+}
+
+function getAutoProfile() {
+  const yrs = getAgeYears();
+  const ref = P.ebvRef === 'table29' ? 'table29' : 'castaneda';
+  const ebvInfo = getEbvFactor(ref, P.w, P.sex);
+  if (yrs < (28/365)) return { label: 'Neonatus (< 28 hari)', bv: ebvInfo.factor, ebvInfo, bsaFormula: 'dubois', flowKg: 150, isPed: true };
+  if (yrs < 1) return { label: 'Bayi / Infant (< 1 thn)', bv: ebvInfo.factor, ebvInfo, bsaFormula: 'dubois', flowKg: 125, isPed: true };
+  if (yrs < 12) return { label: 'Anak (1–12 thn)', bv: ebvInfo.factor, ebvInfo, bsaFormula: 'dubois', flowKg: 110, isPed: true };
+  if (P.sex === 'F') return { label: 'Dewasa Wanita', bv: ebvInfo.factor, ebvInfo, bsaFormula: 'dubois', flowKg: 100, isPed: false };
+  return { label: 'Dewasa Pria', bv: ebvInfo.factor, ebvInfo, bsaFormula: 'dubois', flowKg: 100, isPed: false };
+}
+
+function updateBadge() {
+  const b = $('#hbadge');
+  if (!b) return;
+  const prof = getAutoProfile();
+  const wVal = num(P.w), hVal = num(P.h);
+  const bsaVal = (wVal > 0 && hVal > 0) ? fx(bsa(wVal, hVal, prof.bsaFormula)) + ' m²' : '—';
+  b.textContent = `${P.nama || 'Pasien'} · ${wVal > 0 ? wVal : 0} kg · BSA ${bsaVal}`;
+  b.classList.remove('hidden');
+}
+
+const W={k:'w',l:'Patient Weight',u:'kg',g:'w'},H={k:'h',l:'Patient Height',u:'cm',g:'h'},HB={k:'hb',l:'Patient Hb',u:'g/dL',v:12,g:'hb'},HCT={k:'hct',l:'Patient Hematocrit',u:'%',v:38},PR={k:'prime',l:'Priming Volume',u:'mL',v:1500,g:'prime'};
+const BV={k:'bv',l:'Patient Blood Volume per kg',u:'mL/kg',auto:'bv'};
+
+// ===== Helper v5: kanula, heparin, kategori =====
+const HEPK=350,
+// Table 12: Arterial Cannula Size as Flow Required (mL/min -> lpm, mm, Fr)
+ART_ANGLED=[
+  {fr:8,mm:2.7,min:0,max:0.4,lbl:'≤ 400 mL/min'},
+  {fr:10,mm:3.3,min:0.4,max:0.7,lbl:'400–700 mL/min'},
+  {fr:12,mm:4.0,min:0.7,max:1.2,lbl:'700–1200 mL/min'},
+  {fr:14,mm:4.7,min:1.2,max:1.6,lbl:'1200–1600 mL/min'},
+  {fr:16,mm:5.3,min:1.6,max:2.5,lbl:'1600–2500 mL/min'},
+  {fr:18,mm:6.0,min:2.5,max:3.5,lbl:'2500–3500 mL/min'},
+  {fr:20,mm:6.7,min:3.5,max:4.0,lbl:'3500–4000 mL/min'},
+  {fr:22,mm:7.3,min:4.5,max:5.0,lbl:'4500–5000 mL/min'},
+  {fr:24,mm:8.0,min:5.0,max:99,lbl:'> 5000 mL/min'}
+],
+ART_STRAIGHT=[
+  {fr:6,mm:2.0,min:0,max:0.45,lbl:'≤ 450 mL/min'},
+  {fr:8,mm:2.7,min:0.6,max:0.8,lbl:'600–800 mL/min'},
+  {fr:10,mm:3.3,min:0.8,max:1.3,lbl:'800–1300 mL/min'},
+  {fr:12,mm:4.0,min:1.3,max:1.8,lbl:'1300–1800 mL/min'},
+  {fr:14,mm:4.7,min:1.7,max:2.8,lbl:'1700–2800 mL/min'},
+  {fr:16,mm:5.3,min:2.8,max:4.0,lbl:'2800–4000 mL/min'},
+  {fr:18,mm:6.0,min:4.0,max:4.5,lbl:'4000–4500 mL/min'},
+  {fr:20,mm:6.7,min:4.5,max:5.0,lbl:'4500–5000 mL/min'},
+  {fr:22,mm:7.3,min:5.0,max:5.5,lbl:'5000–5500 mL/min'}
+],
+// Table 13: Venous Cannula Size Dependent of Patient Weight (kg)
+// [minKg, maxKg, bandLabel, twoSvc, twoIvc, threeSvc, threeIvc, threeRa, singleStage, twoStage, femoral]
+VEN_T13=[
+  [1,3,'1–3 kg',14,16,12,14,16,16,'—',10],
+  [3,6,'3–6 kg',16,16,12,14,18,18,'—',12],
+  [6,8,'6–8 kg',16,18,12,16,20,20,'—',12],
+  [8,10,'8–10 kg',18,18,14,16,20,22,'—',14],
+  [10,12,'10–12 kg',18,20,14,18,22,24,'—',14],
+  [12,15,'12–15 kg',20,20,16,18,22,24,'—',16],
+  [15,20,'15–20 kg',20,22,16,20,24,26,'—',16],
+  [20,25,'20–25 kg',22,22,16,22,24,28,'24/32',18],
+  [25,30,'25–30 kg',22,24,18,22,26,30,'24/32',18],
+  [30,35,'30–35 kg',24,24,18,22,26,30,'29/29',20],
+  [35,40,'35–40 kg',26,26,22,22,28,32,'29/29',22],
+  [40,45,'40–45 kg',28,30,22,24,30,32,'28/36',22],
+  [50,60,'50–60 kg',30,30,24,14,32,34,'32/40',24],
+  [60,70,'60–70 kg',30,32,26,26,34,36,'34/46',26],
+  [70,80,'70–80 kg',32,34,28,28,36,36,'36/46',28],
+  [80,999,'> 80 / < 90 kg',34,34,30,30,36,51,'36/51',30]
+],
+pickArtT12=(q,tip,c)=>{
+  const base=tip==='straight'?ART_STRAIGHT:ART_ANGLED;
+  const p=tip==='straight'?'as':'aa';
+  const list=base.map((x,j)=>({...x,max:(c&&c[p+j]>0?c[p+j]:x.max)}));
+  const hit=list.find(x=>x.max>=q);
+  return {hit,list};
+},
+pickVenT13=(w)=>{
+  const bw=isFinite(w)&&w>0?w:0;
+  let idx=VEN_T13.findIndex(([lo,hi])=>bw<=hi);
+  if(idx<0)idx=VEN_T13.length-1;
+  const r=VEN_T13[idx];
+  return {idx,band:r[2],twoSvc:r[3],twoIvc:r[4],threeSvc:r[5],threeIvc:r[6],threeRa:r[7],single:r[8],twoStage:r[9],femoral:r[10]};
+},
+canRec=(q,w,c)=>{
+  const bw=isFinite(w)&&w>0?w:num(P.w);
+  const aAng=pickArtT12(q,'angled',c).hit;
+  const aStr=pickArtT12(q,'straight',c).hit;
+  const v=pickVenT13(bw);
+  return {a:aAng,aStr,v,s:v.single,t:v.twoStage};
+},
+BF={k:'f',l:'Formula BSA',o:[['mosteller','Mosteller (Dewasa)'],['haycock','Haycock (Pediatrik/Neonatus)'],['dubois','DuBois']],auto:'bsaFormula'},
+CATS=[['all','Semua'],['f','Aliran & Kanula'],['o','Oksigenasi & Gas'],['b','Darah & Cairan'],['a','Antikoagulasi, Kardioplegia & Elektrolit']];
+let FILT='all',CPA=20;
+const M=[
+{t:'BSA & Blood Flow Rate (BFR)',autoReady:true,ic:'M12 3a2 2 0 100 4 2 2 0 000-4zM5 21l3-10h8l3 10M9 21v-4m6 4v-4',
+ in:[W,H,{k:'t',l:'Suhu Pasien / Oksigenasi (opsional)',u:'°C',v:'',opt:1,ph:'mis. 32.5 atau 32,5',sp:.5,sb:37}],pt:'t',pre:[['37°C','37'],['34°C','34'],['30°C','30'],['28°C','28'],['22°C','22']],
+ adv:[{k:'f',l:'Formula BSA',o:[['mosteller','Mosteller (Dewasa)'],['haycock','Haycock (Pediatrik/Neonatus)'],['dubois','DuBois']],auto:'bsaFormula'},{k:'a',l:'CI minimum (tabel BFR)',u:'L/min/m²',v:1.8},{k:'b',l:'CI maksimum (tabel BFR)',u:'L/min/m²',v:3.6},{k:'s',l:'CI step (tabel BFR)',u:'L/min/m²',v:0.2},
+  ...[[37,2.4,0.8,1],[34,2.2,0.7,0.8],[30,2,0.65,0.7],[28,1.8,0.6,0.6],[22,1.6,0.5,0.5]].flatMap(([t,ci,fi,g])=>[{k:'c'+t,l:'CI @ '+t+'°C',u:'L/min/m²',v:ci},{k:'f'+t,l:'FiO₂ @ '+t+'°C',v:fi},{k:'g'+t,l:'Gas/Blood Ratio @ '+t+'°C',u:': 1',v:g}])],
+ calc:(i,c)=>{const b=bsa(i.w,i.h,c.f),T=[37,34,30,28,22],rows=[R('BSA ('+c.f+')',fx(b),'m²',1),R('Target BFR Normotermia (CI 2.4)',fx(b*2.4),'lpm',1)];
+  let note='BFR = BSA × CI (pedoman EACTS/EACTAIC/EBCP: target CI 2.2–2.4 L/min/m² pada normotermia). Formula BSA otomatis menyesuaikan usia pasien ('+c.f+'). Isi Suhu di bawah jika ingin menghitung penurunan CI hipotermia & target sweep gas.';
+  if(!isNaN(i.t)){const tt=Math.min(37,Math.max(22,i.t));let k=0;while(k<3&&tt<T[k+1])k++;
+   const hi=T[k],lo=T[k+1],fr=(tt-lo)/(hi-lo),ip=p=>c[p+lo]+fr*(c[p+hi]-c[p+lo]),ci=ip('c'),fi=ip('f'),gr=ip('g'),q=b*ci;
+   rows.push(R('Cardiac Index @ '+fx(tt,1)+'°C',fx(ci),'L/min/m²'),R('Target Pump Blood Flow @ '+fx(tt,1)+'°C',fx(q),'lpm',1),R('Rekomendasi FiO₂',fx(fi),'('+fx(fi*100,0)+'%)'),R('Gas / Blood Flow Ratio',fx(gr),': 1'),R('Target Sweep Gas Flow',fx(q*gr),'lpm',1));
+   note='Pump Flow = BSA × CI; Sweep Gas = Pump Flow × rasio. '+(tt===i.t?'':'Suhu di luar 22–37°C: dipakai nilai batas terdekat. ')+'Suhu di antara titik tabel (37/34/30/28/22°C) dihitung dengan interpolasi linear. Sesuaikan flow dengan target DO₂i (≥ 270–280 mL/min/m²) dan AGD.'}
+  return{rows,tbl:{h:['CI (L/min/m²)','BFR (lpm)'],r:seq(c.a,c.b,c.s).map(x=>[fx(x,1),fx(x*b)])},note}}},
+
+{t:'BFR using Patient Weight',autoReady:true,ic:'M5 20h14l-2-12H7L5 20zM9 8a3 3 0 016 0',
+ in:[W,{k:'rate',l:'Target Flow per kg (otomatis sesuai usia)',u:'mL/kg/min',auto:'flowKg'}],pre:[['Dewasa / Normothermia (100)','pn'],['Hypothermia (75)','ph'],['Pediatrik / Bayi (125)','pp'],['Neonatus (150)','pneo']],
+ adv:[{k:'pn',l:'Preset Normothermia',u:'mL/kg/min',v:100},{k:'ph',l:'Preset Hypothermia',u:'mL/kg/min',v:75},{k:'pp',l:'Preset Pediatrik / Bayi',u:'mL/kg/min',v:125},{k:'pneo',l:'Preset Neonatus',u:'mL/kg/min',v:150}],
+ calc:i=>{const m=i.w*i.rate;return{rows:[R('Total BFR',fx(m,0),'mL/min'),R('Total BFR',fx(m/1000),'lpm',1)],note:'Total BFR = berat badan × flow per kg. Rate awal diisi otomatis berdasarkan kategori usia pasien, dan dapat diubah dengan tombol preset di atas.'}}},
+
+{t:'Circulating Hb & Blood Requirement',needExtra:true,ic:'M12 3s6 6.5 6 11a6 6 0 01-12 0c0-4.5 6-11 6-11z',
+ in:[W,HB,PR,{k:'rhb',l:'Required / Target Hb',u:'g/dL',v:8}],
+ adv:[BV,{k:'prbc',l:'Hb Konsentrasi PRBC',u:'g/dL',v:24},{k:'minhb',l:'Ambang Kritis Hb CPB',u:'g/dL',v:7.5}],
+ calc:(i,c)=>{const e=i.w*c.bv,t=e+i.prime,circ=e*i.hb/t,p=(i.rhb*t-e*i.hb)/c.prbc;
+  return{st:circ<c.minhb?'warn':'ok',rows:[R('EBV ('+c.bv+' mL/kg)',fx(e,0),'mL'),R('Circulating Hb (Post-Dilusi)',fx(circ),'g/dL',1,circ<c.minhb),R('PRBC Required',(p>0?'+':'')+fx(p,0),'mL',1)],note:(circ<c.minhb?'Peringatan: Hb sirkulasi awal di bawah ambang kritis ('+c.minhb+' g/dL), berisiko menurunkan DO₂i. ':'')+(p>0?'Positif (+): tambahkan volume PRBC ke sirkuit untuk mencapai target Hb.':'Negatif (−): Hb sirkulasi sudah di atas target; tidak perlu penambahan PRBC (pertimbangkan RAP/VAP jika terjadi hemodilusi berlebih).')}}},
+
+{t:'Circulating Oncotic Pressure & Plasma Requirement',needExtra:true,ic:'M8 4s4 4.5 4 8a4 4 0 01-8 0c0-3.5 4-8 4-8zM17 10s3 3 3 5.5a3 3 0 01-6 0c0-2.5 3-5.5 3-5.5z',
+ in:[W,HCT,PR,{k:'rcop',l:'Required Oncotic Pressure',u:'mmHg',v:18}],
+ adv:[BV,{k:'cop0',l:'Baseline Patient COP',u:'mmHg',v:25},{k:'thr',l:'COP Threshold Rekomendasi',u:'mmHg',v:15},{k:'ca',l:'COP Efektif Albumin 20%',u:'mmHg',v:100},{k:'ca5',l:'COP Efektif Albumin 5%',u:'mmHg',v:20},{k:'cf',l:'COP Plasma / FFP',u:'mmHg',v:20}],
+ calc:(i,c)=>{if(i.hct>=100)throw Error('Hematokrit harus < 100%');const pv=i.w*c.bv*(1-i.hct/100),circ=c.cop0*pv/(pv+i.prime);
+  const need=f=>f>i.rcop?fx(Math.max(0,(i.rcop*(pv+i.prime)-c.cop0*pv)/(f-i.rcop)),0):'n/a';
+  return{rows:[R('Plasma Volume',fx(pv,0),'mL'),R('Circulating COP',fx(circ),'mmHg',1,circ<c.thr),R('Albumin 20% to be added',need(c.ca),'mL',1),R('atau Albumin 5%',need(c.ca5),'mL'),R('atau Plasma / FFP',need(c.cf),'mL')],
+  st:circ<c.thr?'warn':'ok',note:(circ<c.thr?'COP sirkulasi di bawah threshold ('+c.thr+' mmHg): berisiko edema interstisial & capillary leak, pertimbangkan penambahan koloid pada prime. ':'COP sirkulasi di atas threshold ('+c.thr+' mmHg). ')+'Estimasi memakai pencampuran linier (prime kristaloid bebas protein; efek Gibbs-Donnan Albumin 20% ±100 mmHg). "n/a" bila COP produk ≤ target.'}}},
+
+{t:'Plasma Fibrinogen during CPB',needExtra:true,ic:'M4 6c4 0 4 6 8 6s4 6 8 6M4 18c4 0 4-6 8-6s4-6 8-6',
+ in:[W,HCT,{k:'fib',l:'Baseline Fibrinogen',u:'mg/dL',v:300},PR],
+ adv:[BV,{k:'crit',l:'Critical Fibrinogen Threshold (PBM)',u:'mg/dL',v:150}],
+ calc:(i,c)=>{if(i.hct>=100)throw Error('Hematokrit harus < 100%');const pv=i.w*c.bv*(1-i.hct/100),d=i.fib*pv/(pv+i.prime);return{rows:[R('Plasma Volume',fx(pv,0),'mL'),R('Diluted Fibrinogen',fx(d,0),'mg/dL',1,d<c.crit)],st:d<c.crit?'warn':'ok',note:d<c.crit?'Di bawah ambang kritis PBM ('+c.crit+' mg/dL): evaluasi kebutuhan konsentrat fibrinogen atau kriopresipitat (target PBM pasca-CPB umumnya 150–200 mg/dL).':'Di atas ambang kritis ('+c.crit+' mg/dL). Estimasi dilusi saja; konfirmasi dengan pemeriksaan lab/ROTEM/TEG.'}}},
+
+{t:'Plasma Osmolarity',needExtra:true,ic:'M9 3h6M10 3v6l-5 9a2 2 0 002 3h10a2 2 0 002-3l-5-9V3',
+ in:[{k:'na',l:'Serum Sodium (Na⁺)',u:'mEq/L',v:140},{k:'glu',l:'Glucose',u:'mg/dL',v:100},{k:'bun',l:'BUN',u:'mg/dL',v:14}],
+ adv:[{k:'fn',l:'Pengali Na⁺',v:2},{k:'fg',l:'Faktor konversi Glukosa',v:18},{k:'fb',l:'Faktor konversi BUN',v:2.8}],
+ calc:(i,c)=>{const o=c.fn*i.na+i.glu/c.fg+i.bun/c.fb;return{rows:[R('Calculated Osmolarity',fx(o),'mOsm/L',1,o<275||o>295)],st:o<275||o>295?'warn':'ok',note:o<275?'Hipo-osmolar (< 275 mOsm/L): risiko edema serebral/seluler saat CPB.':o>295?'Hiper-osmolar (> 295 mOsm/L): periksa hiperglikemia, hipernatremia, atau efek manitol.':'Dalam kisaran fisiologis normal (275–295 mOsm/L).'}}},
+
+{t:'Max Allowable Prime & Cek Batas Aman (Hb / Hct)',needExtra:true,ic:'M12 3v4M8 7h8l-1 5a3 3 0 01-6 0L8 7zM12 15v6',
+ in:[
+   W,
+   {k:'basis',l:'Basis Perhitungan Target',o:[['hb','Target Hemoglobin (Hb · g/dL)'],['hct','Target Hematocrit (Hct · %)']],v:'hb'},
+   HB,
+   {k:'dhb',l:'Target Minimum Hb',u:'g/dL',v:8,g:'targetHb'},
+   HCT,
+   {k:'dhct',l:'Target Minimum Hct',u:'%',v:24},
+   {k:'prime',l:'Volume Priming Sirkuit Saat Ini (opsional untuk cek)',u:'mL',v:1500,g:'prime',opt:1}
+ ],
+ adv:[BV],
+ calc:(i,c)=>{
+   const e=i.w*c.bv;
+   const isHct=i.basis==='hct';
+   const curVal=isHct?i.hct:i.hb;
+   const tgtVal=isHct?i.dhct:i.dhb;
+   const unit=isHct?'%':'g/dL';
+   const lbl=isHct?'Hct':'Hb';
+   const p=e*(curVal-tgtVal)/tgtVal;
+   const hasCurPrime=i.prime>=0&&!isNaN(i.prime);
+   const diff=hasCurPrime?p-i.prime:NaN;
+   const predVal=hasCurPrime?(e*curVal/(e+i.prime)):NaN;
+   const over=hasCurPrime&&i.prime>p;
+   const rows=[
+     R('EBV ('+c.bv+' mL/kg)',fx(e,0),'mL'),
+     R('Max Allowable Priming Volume ('+lbl+' ≥ '+fx(tgtVal,1)+' '+unit+')',p<=0?'0 (Melebihi batas)':fx(p,0),p<=0?'':'mL',1,p<=0)
+   ];
+   if(hasCurPrime){
+     rows.push(
+       R('Volume Priming Sirkuit Saat Ini',fx(i.prime,0),'mL'),
+       R('Selisih Batas Aman (Maks − Saat Ini)',(diff>=0?'+':'')+fx(diff,0),'mL',1,over),
+       R('Prediksi '+lbl+' Awal CPB (tanpa PRBC)',fx(predVal,isHct?1:2),unit,0,over)
+     );
+   }
+   let note='';
+   if(p<=0){
+     note=`Target ${lbl} (${fx(tgtVal,1)} ${unit}) ≥ ${lbl} awal pasien (${fx(curVal,1)} ${unit}): tidak ada prime kristaloid yang diizinkan tanpa menambah PRBC atau melakukan RAP/VAP.`;
+   } else if(hasCurPrime && over){
+     note=`PERINGATAN: Volume priming saat ini (${fx(i.prime,0)} mL) MELAMPAUI batas aman maksimum (${fx(p,0)} mL) sebesar ${fx(Math.abs(diff),0)} mL! Prediksi ${lbl} awal turun ke ${fx(predVal,isHct?1:2)} ${unit} (< target ${fx(tgtVal,1)} ${unit}). Pertimbangkan RAP/VAP minimal ${fx(Math.abs(diff),0)} mL, mengecilkan sirkuit, atau menambah PRBC.`;
+   } else if(hasCurPrime){
+     note=`AMAN: Volume priming saat ini (${fx(i.prime,0)} mL) masih dalam batas aman (sisa margin ${fx(diff,0)} mL di bawah batas maksimum ${fx(p,0)} mL). Prediksi ${lbl} awal bypass ${fx(predVal,isHct?1:2)} ${unit} memenuhi target ≥ ${fx(tgtVal,1)} ${unit}.`;
+   } else {
+     note=`Volume prime melebihi ${fx(p,0)} mL akan menurunkan ${lbl} di bawah target ${fx(tgtVal,1)} ${unit} tanpa penambahan PRBC.`;
+   }
+   return{st:(p<=0||over)?'warn':'ok',rows,note};
+ }},
+
+{t:'Oxygen Dynamic Equations (GDP)',needExtra:true,ic:'M12 4v9M12 8c-3 0-6 3-6 8 0 2 1 3 3 3s3-1 3-3M12 8c3 0 6 3 6 8 0 2-1 3-3 3s-3-1-3-3',
+ in:[H,W,HB,{k:'sa',l:'SaO₂',u:'%',v:99},{k:'sv',l:'SvO₂',u:'%',v:75},{k:'pa',l:'PaO₂',u:'mmHg',v:200},{k:'pv',l:'PvO₂',u:'mmHg',v:40},{k:'q',l:'Blood Flow Rate',u:'lpm',v:4.5,sp:.1}],
+ adv:[{k:'f',l:'Formula BSA',o:[['mosteller','Mosteller (Dewasa)'],['haycock','Haycock (Pediatrik/Neonatus)'],['dubois','DuBois']],auto:'bsaFormula'},{k:'hf',l:"Hüfner's Constant",u:'mL O₂/g',v:1.34},{k:'s',l:'O₂ Solubility Coefficient',u:'mL/dL/mmHg',v:0.0031},{k:'do2min',l:'Target DO₂i Minimum (GDP)',u:'mL/min/m²',v:280}],
+ calc:(i,c)=>{const b=bsa(i.w,i.h,c.f),ca=i.hb*c.hf*i.sa/100+c.s*i.pa,cv=i.hb*c.hf*i.sv/100+c.s*i.pv,av=ca-cv,d=i.q*ca*10,do2i=d/b,v=i.q*av*10,o2er=av/ca*100;
+  const low=do2i<c.do2min;
+  return{st:low?'warn':'ok',rows:[R('BSA ('+c.f+')',fx(b),'m²'),R('CaO₂',fx(ca),'mL O₂/dL'),R('CvO₂',fx(cv),'mL O₂/dL'),R('A-V O₂ Difference',fx(av),'mL O₂/dL'),R('DO₂',fx(d,0),'mL O₂/min',1),R('DO₂i',fx(do2i,0),'mL O₂/min/m²',1,low),R('VO₂',fx(v,0),'mL O₂/min'),R('VO₂i',fx(v/b,0),'mL O₂/min/m²'),R('O₂ER',fx(o2er),'%')],
+  note:(low?'Peringatan GDP: DO₂i di bawah ambang kritis ('+c.do2min+' mL/min/m²), meningkatkan risiko AKI pasca-CPB! Naikkan BFR atau pertimbangkan transfusi/hemokonsentrasi. ':'Target Goal-Directed Perfusion (GDP) tercapai (DO₂i ≥ '+c.do2min+' mL/min/m²). ')+'Pedoman EACTS/EACTAIC/EBCP merekomendasikan menjaga DO₂i ≥ 270–280 mL/min/m² selama CPB normotermia.'}}},
+
+{t:'Electrolyte Correction (K⁺ / Na⁺ / HCO₃⁻)',needExtra:true,ic:'M13 2L5 14h6l-1 8 8-12h-6l1-8z',
+ in:[{k:'e',l:'Elektrolit',o:[['k','Kalium (K⁺)'],['na','Natrium (Na⁺)'],['hco3','HCO₃⁻ / Base Deficit']],v:'k'},W,{k:'a',l:'Actual Level',u:'mEq/L',v:3.5},{k:'d',l:'Desired Level',u:'mEq/L',v:4.5}],
+ adv:[{k:'k',l:'Distribution Factor K⁺',v:0.4},{k:'na',l:'Distribution Factor Na⁺',v:0.6},{k:'hco3',l:'Distribution Factor HCO₃⁻',v:0.3}],
+ calc:(i,c)=>{const x=(i.d-i.a)*i.w*c[i.e];
+  const extra=i.e==='k'?'Catatan K⁺: 98% kalium berada di intraseluler dan dipengaruhi pH (setiap kenaikan pH 0.1 menurunkan K⁺ serum ±0.4–0.6 mEq/L). ':i.e==='na'?'Catatan Na⁺: hindari koreksi cepat > 8–10 mEq/L per 24 jam untuk mencegah osmotic demyelination. ':'Catatan HCO₃⁻: sering diberikan separuh dosis terhitung terlebih dahulu (½ × defisit) untuk mencegah alkalosis metabolik rebound. ';
+  return{rows:[R('Koreksi total',(x>0?'+':'')+fx(x),'mEq',1)],note:(x>0?'Positif (+): estimasi defisit total yang perlu ditambahkan. ':'Nol/negatif: kadar aktual sudah ≥ target, tidak perlu koreksi. ')+extra+'Berikan bertahap dan evaluasi ulang dengan AGD/lab.'}}},
+
+{t:'PCO₂ Adjustment (Sweep Gas Flow)',needExtra:true,ic:'M3 9h10a3 3 0 10-3-3M3 15h14a3 3 0 11-3 3M3 12h6',
+ in:[{k:'m',l:'Strategi Asam-Basa',o:[['a','Alpha-stat (nilai terukur 37°C)'],['ph','pH-stat (koreksi suhu pasien)']],v:'a'},{k:'tp',l:'Suhu Pasien (wajib untuk pH-stat)',u:'°C',v:'',opt:1,ph:'mis. 28.5 atau 28,5',sp:.5,sb:37},{k:'act',l:'Actual PCO₂ in ABG (terukur 37°C)',u:'mmHg',v:'48.0',st:'0.1'},{k:'des',l:'Desired PCO₂ (kosong = default)',u:'mmHg',v:'',opt:1,ph:'otomatis',st:'0.1'},{k:'sw',l:'Current Sweep Gas',u:'lpm',v:2.5,sp:.2}],
+ adv:[{k:'tgt',l:'Default Target PCO₂',u:'mmHg',v:'40.0',st:'0.1'},{k:'nlo',l:'PaCO₂ Normal minimum',u:'mmHg',v:'35.0',st:'0.1'},{k:'nhi',l:'PaCO₂ Normal maksimum',u:'mmHg',v:'45.0',st:'0.1'},{k:'kt',l:'Koefisien koreksi suhu pH-stat (Nunn)',v:0.0185},{k:'rmin',l:'Matriks: Actual PCO₂ min',u:'mmHg',v:'25.0',st:'0.1'},{k:'rmax',l:'Matriks: Actual PCO₂ max',u:'mmHg',v:'65.0',st:'0.1'},{k:'rs',l:'Matriks: Actual PCO₂ step',u:'mmHg',v:'5.0',st:'0.1'},{k:'cmin',l:'Matriks: Target PCO₂ min',u:'mmHg',v:'30.0',st:'0.1'},{k:'cmax',l:'Matriks: Target PCO₂ max',u:'mmHg',v:'50.0',st:'0.1'},{k:'cs',l:'Matriks: Target PCO₂ step',u:'mmHg',v:'5.0',st:'0.1'}],
+ calc:(i,c)=>{const ps=i.m==='ph';if(ps&&!(i.tp>0))throw Error('Mode pH-stat: isi Suhu Pasien (°C).');
+  const f=ps?Math.pow(10,c.kt*(37-i.tp)):1,des=isNaN(i.des)?c.tgt*f:i.des,aP=i.act/f,dP=des/f,rs=seq(c.rmin,c.rmax,c.rs),cs=seq(c.cmin,c.cmax,c.cs),
+  st=x=>x<c.nlo?'Rendah':x>c.nhi?'Tinggi':'Normal',bad=st(aP)!=='Normal',dbad=st(dP)!=='Normal',
+  corrSweep=i.act*i.sw/des,hrIdx=nearest(rs,i.act),hcIdx=nearest(cs,des),
+  gridCellVal=(a,t)=>fx(a*i.sw/t,2),
+  exactMatch=Math.abs(rs[hrIdx]-i.act)<1e-6&&Math.abs(cs[hcIdx]-des)<1e-6;
+  return{st:bad||dbad?'warn':'ok',
+  rows:[R('Strategi',ps?'pH-stat':'Alpha-stat',''),R('Actual PCO₂ (terukur 37°C)',fx(i.act,1),'mmHg'+(ps?'':' · '+st(aP)),0,bad&&!ps),...(ps?[R('Actual terkoreksi ('+fx(i.tp,1)+'°C)',fx(aP,1),'mmHg · '+st(aP),0,bad)]:[]),R('Desired PCO₂ (terukur 37°C)',fx(des,1),'mmHg'+(ps?'':' · '+st(dP)),0,dbad&&!ps),R('Corrected Sweep Gas',fx(corrSweep,2),'lpm',1,bad)],
+  tbl:{top:'TARGET PCO₂ (mmHg) →',h:['ACTUAL ↓',...cs.map(x=>fx(x,1))],r:rs.map(a=>[fx(a,1),...cs.map(t=>gridCellVal(a,t))]),hr:hrIdx,hc:hcIdx,nr:ps?undefined:[c.nlo,c.nhi],
+  callout:`Input eksak: <b>${fx(corrSweep,2)} lpm</b> · Sel terdekat (${fx(rs[hrIdx],1)} / ${fx(cs[hcIdx],1)} mmHg): <b>${gridCellVal(rs[hrIdx],cs[hcIdx])} lpm</b>`+(exactMatch?' (cocok)':''),
+  chips:[
+    {cls:'tbl-cell-hit',dot:'#F59E0B',lbl:'Sel terdekat'},
+    {cls:'tbl-axis-hit',dot:'#FBBF24',lbl:'Baris/kolom acuan'},
+    ...(ps?[]:[{cls:'tbl-norm',dot:'#14B8A6',lbl:`Normal (${fx(c.nlo,0)}–${fx(c.nhi,0)})`}])
+  ],
+  leg:`Baris = Actual PCO₂ (AGD), kolom = Target PCO₂ (mmHg) · Sweep aktif: ${fx(i.sw,2)} lpm.`},
+  note:(ps?'pH-stat (umum pada hipotermia dalam pediatrik/DHCA): target 40 mmHg pada suhu pasien; setara '+fx(c.tgt*f,1)+' mmHg bila diukur pada 37°C (koreksi Nunn). ':'Alpha-stat (standar dewasa): target ±40 mmHg pada pengukuran 37°C tanpa koreksi suhu; mempertahankan autoregulasi serebral. ')+(bad?(aP>c.nhi?'PCO₂ aktual tinggi (hiperkapnia): naikkan sweep gas. ':'PCO₂ aktual rendah (hipokapnia): turunkan sweep gas. '):'PCO₂ aktual dalam rentang normal. ')+(dbad?'Target di luar rentang normal; pastikan disengaja. ':'')+'Corrected = Actual × Current ÷ Desired; ubah bertahap dan ulangi AGD.'}}},
+
+{t:'Ultrafiltration (MUF / CUF Volume)',needExtra:true,ic:'M3 4h18l-7 9v6l-4 2v-8L3 4z',
+ in:[{k:'hct',l:'Current Hematocrit',u:'%',v:22},{k:'dhct',l:'Desired Hematocrit',u:'%',v:28},{k:'vol',l:'Total Circulating Volume (kosong = otomatis)',u:'mL',v:'',opt:1},{k:'w',l:'Patient Weight (untuk otomatis)',u:'kg',g:'w',opt:1},{k:'prime',l:'Priming / Residual Circuit Volume',u:'mL',v:1500,opt:1}],adv:[BV],
+ calc:(i,c)=>{let v=i.vol;if(!(v>0)){if(!(i.w>0&&i.prime>=0))throw Error('Isi Total Circulating Volume, atau isi Berat Badan dan Priming Volume.');v=i.w*c.bv+i.prime}const x=v*(1-i.hct/i.dhct);
+  return{rows:[R('Total Circulating Volume',fx(v,0),'mL'),R('Fluid Removal Needed',fx(Math.max(0,x),0),'mL',1)],note:(x>0?'':'Hct sudah ≥ target: tidak perlu filtrasi. ')+'Volume cairan filtrat yang perlu dikeluarkan untuk mencapai Hct target. Catatan MUF: perhatikan volume residu sirkuit setelah dekanulasi vena agar tidak terjadi hipovolemia.'}}},
+{t:'Heparin & Protamine Dosing (Antikoagulasi)',autoReady:true,ic:'M18 2l4 4M17 7l3-3M3 21l5-5M14 6l4 4-8 8-4-4 8-8z',
+ in:[W,{k:'dose',l:'Initial Heparin Dose',u:'IU/kg',v:350},{k:'abase',l:'ACT Baseline',u:'detik',v:'',opt:1,ph:'mis. 120'},{k:'apost',l:'ACT Post-Heparin (3–5 mnt)',u:'detik',v:'',opt:1,ph:'mis. 520'},{k:'pb',l:'Basis Dosis Protamin',o:[['init','Heparin awal + top-up'],['rem','Heparin tersisa']],v:'init'},{k:'add',l:'Total Heparin Top-up (mode awal)',u:'IU',v:'',opt:1,ph:'0'},{k:'rem',l:'Heparin Tersisa (mode tersisa)',u:'IU',v:'',opt:1,ph:'mis. 12000'}],
+ adv:[{k:'dlo',l:'Rentang dosis awal – min',u:'IU/kg',v:300},{k:'dhi',l:'Rentang dosis awal – maks',u:'IU/kg',v:400},{k:'conc',l:'Konsentrasi Heparin',u:'IU/mL',v:1000},{k:'hsi',l:'Ambang HSI (resistensi)',u:'detik/(IU/kg)',v:1.3},{k:'tact',l:'Target ACT',u:'detik',v:480},{k:'plo',l:'Rasio Protamin – min',u:'mg/100 IU',v:0.8},{k:'phi',l:'Rasio Protamin – maks',u:'mg/100 IU',v:1.0},{k:'pc',l:'Konsentrasi Protamin',u:'mg/mL',v:10}],
+ calc:(i,c)=>{const d=i.w*i.dose,rows=[R('Initial Heparin Dose ('+fx(i.dose,0)+' IU/kg)',fx(d,0),'IU',1),R('Volume Heparin ('+c.conc+' IU/mL)',fx(d/c.conc,1),'mL'),R('Rentang '+c.dlo+'–'+c.dhi+' IU/kg',fx(i.w*c.dlo,0)+'–'+fx(i.w*c.dhi,0),'IU')];let warn=false,n='';
+  if(i.abase>0&&i.apost>0){const h=(i.apost-i.abase)/i.dose;warn=h<c.hsi;rows.push(R('Heparin Sensitivity Index (HSI)',fx(h),'detik/(IU/kg)',1,warn));
+   n+=warn?'RESISTENSI HEPARIN (HSI < '+c.hsi+'): pertimbangkan konsentrat Antitrombin III atau FFP, dan cek ulang dosis/ACT. ':'HSI memadai (≥ '+c.hsi+'). ';
+   if(i.apost<c.tact)n+='ACT '+fx(i.apost,0)+' s di bawah target '+c.tact+' s: beri heparin tambahan sebelum CPB. '}
+  if(i.pb==='rem'&&!(i.rem>0))throw Error('Mode tersisa: isi Heparin Tersisa (IU).');
+  const bs=i.pb==='rem'?i.rem:d+(i.add>0?i.add:0),lo=bs*c.plo/100,hi=bs*c.phi/100;
+  rows.push(R('Basis Heparin untuk Protamin',fx(bs,0),'IU'),R('Protamine Reversal Dose',fx(lo,0)+'–'+fx(hi,0),'mg',1),R('Volume Protamin ('+c.pc+' mg/mL)',fx(lo/c.pc,1)+'–'+fx(hi/c.pc,1),'mL'));
+  return{rows,st:warn?'warn':'ok',note:n+'Protamin: rasio '+c.plo+'–'+c.phi+' mg per 100 IU heparin. Hindari overdosis (protamin berlebih bersifat antikoagulan, mengganggu trombosit, dan dapat memicu hipotensi, vasokonstriksi pulmonal, anafilaksis); berikan lambat 5–10 menit dan verifikasi dengan ACT/HMS.'}}},
+
+{t:'Target BFR Berbasis DO₂i (GDP)',needExtra:true,ic:'M3 12h4l3-8 4 16 3-8h4',
+ in:[W,H,HB,{k:'sa',l:'SaO₂',u:'%',v:99},{k:'pa',l:'PaO₂',u:'mmHg',v:200},{k:'tg',l:'Target DO₂i Minimum',u:'mL/min/m²',v:280},{k:'vco2',l:'VCO₂ (opsional)',u:'mL/min',v:'',opt:1,ph:'mis. 200'},{k:'vco2i',l:'VCO₂i (opsional, prioritas)',u:'mL/min/m²',v:'',opt:1,ph:'mis. 60'}],
+ adv:[BF,{k:'hf',l:"Hüfner's Constant",u:'mL O₂/g',v:1.34},{k:'s',l:'O₂ Solubility Coefficient',u:'mL/dL/mmHg',v:0.0031},{k:'rth',l:'Ambang DO₂i/VCO₂i (5.0–5.3)',v:5.3}],
+ calc:(i,c)=>{const b=bsa(i.w,i.h,c.f),ca=i.hb*c.hf*i.sa/100+c.s*i.pa,q=i.tg*b/(ca*10),rows=[R('BSA ('+c.f+')',fx(b),'m²'),R('CaO₂',fx(ca),'mL O₂/dL'),R('BFR Minimum (DO₂i '+fx(i.tg,0)+')',fx(q),'lpm',1),R('BFR Minimum',fx(q*1000,0),'mL/min'),R('CI Minimum',fx(q/b),'L/min/m²')];
+  const vi=i.vco2i>0?i.vco2i:i.vco2>0?i.vco2/b:NaN;let warn=false,n='BFR_min = (Target DO₂i × BSA) ÷ (CaO₂ × 10). Jalankan flow ≥ nilai ini agar target GDP (≥ 270–280 mL/min/m²) terpenuhi. ';
+  if(vi>0){const r=i.tg/vi;warn=r<c.rth;rows.push(R('VCO₂i',fx(vi,0),'mL/min/m²'),R('DO₂i / VCO₂i',fx(r),': 1',1,warn));n+=warn?'PERINGATAN: rasio DO₂i/VCO₂i < '+c.rth+' (kritis < 5.0) → risiko metabolisme anaerobik; naikkan flow/Hb dan cek laktat. ':'Rasio DO₂i/VCO₂i aman (≥ '+c.rth+'). '}
+  else n+='Isi VCO₂ atau VCO₂i untuk menghitung rasio DO₂i/VCO₂i. ';
+  return{rows,st:warn?'warn':'ok',note:n}}},
+
+{t:'Panduan Ukuran Kanula Arteri & Vena',autoReady:true,ic:'M4 20l10-10M14 10l3-3 3 3-3 3M3 21l2-2',
+ in:[
+   W,H,
+   {k:'tip',l:'Tipe Ujung Kanula Arteri',o:[['angled','Angled tip (Edwards)'],['straight','Straight tip (DLP / Medtronic)']],v:'angled'},
+   {k:'src',l:'Sumber Target BFR Arteri',o:[['ci','BSA × CI'],['kg','Berat badan × mL/kg/mnt']],v:'ci'},
+   {k:'ci',l:'Cardiac Index (mode BSA × CI)',u:'L/min/m²',v:2.4},
+   {k:'rate',l:'Flow per kg (mode berat badan)',u:'mL/kg/min',auto:'flowKg'},
+   {k:'vmode',l:'Konfigurasi Kanula Vena',o:[['single','Single Cannula (Single-stage / Two-stage / Femoral)'],['two','Two Cannula (SVC & IVC · Straight tip)'],['three','Three Cannula (SVC & IVC Angled + RA Straight)']],v:'single'}
+ ],
+ adv:[
+   BF,
+   ...ART_ANGLED.map((x,j)=>({k:'aa'+j,l:'Angled tip '+x.fr+' Fr ('+x.mm+' mm) · batas atas aliran',u:'lpm',v:x.max})),
+   ...ART_STRAIGHT.map((x,j)=>({k:'as'+j,l:'Straight tip '+x.fr+' Fr ('+x.mm+' mm) · batas atas aliran',u:'lpm',v:x.max}))
+ ],
+ calc:(i,c)=>{
+   const b=bsa(i.w,i.h,c.f);
+   const q=i.src==='ci'?b*i.ci:i.w*i.rate/1000;
+   const qMl=q*1000;
+   const tipName=i.tip==='straight'?'Straight tip (DLP/Medtronic)':'Angled tip (Edwards)';
+   const artRes=pickArtT12(q,i.tip,c);
+   const a=artRes.hit;
+   const aAlt=pickArtT12(q,i.tip==='straight'?'angled':'straight',c).hit;
+   const v=pickVenT13(i.w);
+   const artTxt=a?`${a.fr} Fr (${a.mm} mm)`:'> batas tabel';
+   const venRows=[
+     R('Vena · IVC (Two / Three Cannula)',`${v.twoIvc} Fr / ${v.threeIvc} Fr`,'',i.vmode!=='single'),
+     R('Vena · SVC (Two / Three Cannula)',`${v.twoSvc} Fr / ${v.threeSvc} Fr`,'',i.vmode!=='single'),
+     R('Vena · RA (Three Cannula)',`${v.threeRa} Fr`,'',i.vmode==='three'),
+     R('Vena · Single-stage (Straight)',`${v.single} Fr`,'',i.vmode==='single'),
+     R('Vena · Double-stage / Two-stage',v.twoStage==='—'?'Tidak tersedia (<20 kg)':`${v.twoStage} Fr`,'',i.vmode==='single'),
+     R('Vena · Femoral (Straight)',`${v.femoral} Fr`,'')
+   ];
+   const tbl=i.vmode==='single'
+     ?{
+       top:`PANDUAN UKURAN KANULA ARTERI BERDASARKAN TARGET BFR (${tipName.toUpperCase()}) & RINGKASAN KANULA VENA BERDASARKAN BERAT BADAN`,
+       h:['Referensi','Kategori / Rentang','Ukuran (Fr / mm)','Keterangan'],
+       r:[
+         ...artRes.list.map(x=>['Kanula Arteri · Berdasarkan BFR',x.lbl,`${x.fr} Fr (${x.mm} mm)`,a&&a.fr===x.fr?'✓ Terpilih':(x.max>=q?'Memenuhi':'< Target BFR')]),
+         ['Kanula Vena · Berdasarkan BB',`BB ${v.band}`,`1-stage: ${v.single} Fr | 2-stage: ${v.twoStage} | Fem: ${v.femoral} Fr`,'✓ Sesuai BB pasien']
+       ],
+       hr:a?artRes.list.findIndex(x=>x.fr===a.fr):undefined,
+       leg:'Ukuran kanula arteri ditentukan berdasarkan target aliran darah/BFR ('+fx(qMl,0)+' mL/min); ukuran kanula vena mengacu pada berat badan pasien ('+fx(i.w,1)+' kg → kategori '+v.band+').'
+     }
+     :{
+       top:'PANDUAN UKURAN KANULA VENA BERDASARKAN BERAT BADAN PASIEN (Fr)',
+       h:['BB (kg)','2-Can SVC','2-Can IVC','3-Can SVC','3-Can IVC','3-Can RA','1-Stage','2-Stage','Femoral'],
+       r:VEN_T13.map(r=>[r[2],r[3],r[4],r[5],r[6],r[7],r[8],r[9],r[10]]),
+       hr:v.idx,
+       leg:'Baris tersorot kuning = kategori berat badan pasien saat ini ('+v.band+'). Catatan buku asli: baris 50–60 kg kolom 3-Can IVC tertulis 14 Fr.'
+     };
+   return{
+     st:a?'ok':'warn',
+     rows:[
+       R('BSA ('+c.f+')',fx(b),'m²'),
+       R('Target BFR',`${fx(q)} lpm (${fx(qMl,0)} mL/min)`,'',1),
+       R(`Kanula Arteri · ${tipName}`,artTxt,'',1,!a),
+       R('Alternatif Tipe Ujung Arteri',aAlt?`${aAlt.fr} Fr (${aAlt.mm} mm)`:'> tabel',''),
+       R('Kategori Berat Badan Pasien',v.band,''),
+       ...venRows
+     ],
+     tbl,
+     note:(a?'':'PERINGATAN: Target BFR melebihi kapasitas maksimal tabel arteri! ')+
+          `Acuan ukuran kanula arteri berdasarkan target aliran darah dan ukuran kanula vena berdasarkan berat badan pasien. `+
+          `Straight tip arterial cannula memiliki resistansi aliran lebih rendah dibanding angled tip sehingga memungkinkan ukuran kanula lebih kecil tanpa tekanan berlebih. `+
+          `Selalu verifikasi spesifikasi pressure drop dengan katalog pabrikan yang digunakan di kamar operasi.`
+   };
+ }
+},
+
+{t:'Cardioplegia Dosing & Hemodilution Impact',needExtra:true,ic:'M12 21s-8-5-8-11a4.5 4.5 0 018-2.5A4.5 4.5 0 0120 10c0 6-8 11-8 11z',
+ in:[W,{k:'ty',l:'Protokol Kardioplegia',o:[['dn','Del Nido (20 mL/kg, maks 1000 mL)'],['htk','Custodiol / HTK (20–30 mL/kg)'],['bl','Blood Cardioplegia 4:1']],v:'dn'},HB,HCT,PR,{k:'nm',l:'Jumlah Dosis Rumatan Direncanakan',u:'dosis',v:2,opt:1}],
+ adv:[BV,{k:'dni',l:'Del Nido induksi',u:'mL/kg',v:20},{k:'dnx',l:'Del Nido induksi maks',u:'mL',v:1000},{k:'dnm',l:'Del Nido rumatan',u:'mL/kg',v:10},{k:'dnmx',l:'Del Nido rumatan maks',u:'mL',v:500},{k:'dnt',l:'Del Nido interval rumatan',u:'menit',v:90},{k:'dnf',l:'Del Nido fraksi kristaloid (darah:kristaloid 1:4)',v:0.8},
+  {k:'hti',l:'HTK induksi (20–30)',u:'mL/kg',v:25},{k:'htm',l:'HTK rumatan',u:'mL/kg',v:10},{k:'htt',l:'HTK interval rumatan',u:'menit',v:120},
+  {k:'bli',l:'Blood cardioplegia induksi',u:'mL/kg',v:20},{k:'blx',l:'Blood cardioplegia induksi maks',u:'mL',v:1000},{k:'blm',l:'Blood cardioplegia rumatan',u:'mL/kg',v:10},{k:'blmx',l:'Blood cardioplegia rumatan maks',u:'mL',v:500},{k:'blt',l:'Blood cardioplegia interval',u:'menit',v:20},{k:'blr',l:'Rasio darah : kristaloid',u:': 1',v:4},
+  {k:'ret',l:'Fraksi kristaloid masuk sirkulasi sistemik',v:1},{k:'minhb',l:'Ambang Kritis Hb CPB',u:'g/dL',v:7.5},{k:'cpal',l:'Warna alarm timer interval kardioplegia',u:'menit',v:20}],
+ calc:(i,c)=>{const T={dn:{n:'Del Nido',i:c.dni,ix:c.dnx,m:c.dnm,mx:c.dnmx,t:c.dnt,x:c.dnf},htk:{n:'Custodiol (HTK)',i:c.hti,ix:Infinity,m:c.htm,mx:Infinity,t:c.htt,x:1},bl:{n:'Blood Cardioplegia '+c.blr+':1',i:c.bli,ix:c.blx,m:c.blm,mx:c.blmx,t:c.blt,x:1/(c.blr+1)}}[i.ty];
+  if(i.hct>=100)throw Error('Hematokrit harus < 100%');
+  const n=i.nm>0?i.nm:0,ind=Math.min(i.w*T.i,T.ix),mt=Math.min(i.w*T.m,T.mx),tot=ind+n*mt,cry=tot*T.x*c.ret,e=i.w*c.bv,v0=e+i.prime,f=v0/(v0+cry),hb0=e*i.hb/v0,hb1=hb0*f,ht0=e*i.hct/v0,ht1=ht0*f,low=hb1<c.minhb;
+  return{st:low?'warn':'ok',rows:[R('Protokol',T.n,''),R('Dosis Induksi',fx(ind,0),'mL',1),R('Dosis Rumatan (per dosis)',fx(mt,0),'mL',1),R('Interval Rumatan','± '+T.t,'menit'),R('Total Kardioplegia ('+n+' rumatan)',fx(tot,0),'mL'),R('Kristaloid Masuk Sirkulasi',fx(cry,0),'mL',1),R('Hb Sirkulasi Sebelum',fx(hb0),'g/dL'),R('Hb Prediksi Sesudah',fx(hb1),'g/dL',1,low),R('Penurunan Hb',fx(hb0-hb1),'g/dL'),R('Hct Sebelum → Sesudah',fx(ht0,1)+' → '+fx(ht1,1),'%',1)],
+  note:(low?'Hb prediksi di bawah ambang ('+c.minhb+' g/dL): pertimbangkan ultrafiltrasi/hemokonsentrasi atau transfusi. ':'')+'Dosis total campuran yang diberikan; fraksi kristaloid '+fx(T.x*100,0)+'% × fraksi masuk sirkulasi '+fx(c.ret*100,0)+'% (konservatif = 100%; turunkan jika effluent dibuang). Hemodilusi = Hb × V₀ ÷ (V₀ + kristaloid), V₀ = EBV + prime. Dosis harus mengikuti protokol institusi dan instruksi ahli bedah.'}}},
+
+{t:'Retrograde / Venous Autologous Priming (RAP/VAP)',needExtra:true,ic:'M12 3v14M7 12l5 5 5-5M5 21h14',
+ in:[W,HB,PR,{k:'rap',l:'Prime Kristaloid yang Dikeluarkan (RAP/VAP)',u:'mL',v:400},{k:'thb',l:'Target Hb (hitung kebutuhan PRBC)',u:'g/dL',v:8}],
+ adv:[BV,{k:'prbc',l:'Hb Konsentrasi PRBC',u:'g/dL',v:24},{k:'pu',l:'Volume 1 unit PRBC',u:'mL',v:280},{k:'minhb',l:'Ambang Kritis Hb CPB',u:'g/dL',v:7.5}],
+ calc:(i,c)=>{if(i.rap>=i.prime)throw Error('Volume RAP/VAP harus lebih kecil dari volume priming.');const e=i.w*c.bv,v0=e+i.prime,v1=v0-i.rap,h0=e*i.hb/v0,h1=e*i.hb/v1,nd=v=>Math.max(0,(i.thb*v-e*i.hb)/c.prbc),n0=nd(v0),n1=nd(v1),sv=n0-n1,low=h1<c.minhb;
+  return{st:low?'warn':'ok',rows:[R('EBV ('+c.bv+' mL/kg)',fx(e,0),'mL'),R('Priming Efektif Sebelum → Sesudah',fx(v0-e,0)+' → '+fx(v1-e,0),'mL'),R('Hb Sirkulasi Sebelum RAP',fx(h0),'g/dL'),R('Hb Sirkulasi Sesudah RAP',fx(h1),'g/dL',1,low),R('Kenaikan Hb',(h1>=h0?'+':'')+fx(h1-h0),'g/dL',1),R('PRBC Dibutuhkan Sebelum RAP',fx(n0,0),'mL'),R('PRBC Dibutuhkan Sesudah RAP',fx(n1,0),'mL'),R('Penghematan PRBC',fx(sv,0),'mL ('+fx(sv/c.pu,1)+' unit)',1)],
+  note:(low?'Hb sesudah RAP masih di bawah ambang ('+c.minhb+' g/dL). ':'')+'RAP/VAP mengeluarkan prime kristaloid sehingga priming efektif mengecil dan Hb sirkulasi naik. Estimasi mencampur linier; hindari hipotensi/hipovolemia saat drainase dan pantau tekanan arteri.'}}}
+,{t:'EBV, Initial Hct & Kebutuhan Darah (Castaneda / EBV berdasarkan Berat Badan)',needExtra:true,ic:'M12 3s6 6.5 6 11a6 6 0 01-12 0c0-4.5 6-11 6-11zM9 14h6M12 11v6',
+ ebvToggle:true,
+ in:[
+   {k:'ebvRef',l:'Acuan Tabel EBV',o:[['castaneda','Tabel Castaneda'],['table29','EBV berdasarkan Berat Badan (Principles & Techniques)']],g:'ebvRef'},
+   W,
+   {k:'sex',l:'Jenis Kelamin (untuk EBV berdasarkan Berat Badan > 45 kg)',o:[['M','Pria (Male)'],['F','Wanita (Female)']],g:'sex'},
+   HCT,
+   PR,
+   {k:'iv',l:'Pre-CPB IV Fluids',u:'mL',v:0,opt:1},
+   {k:'thct',l:'Target Hct saat CPB (CPBHct)',u:'%',v:25},
+   {k:'dtype',l:'Jenis Darah Donor',o:[['prc','PRC (Hct standar 70% / 0,70)'],['wb','Whole Blood / WB (Hct standar 40% / 0,40)']]},
+   {k:'dhct',l:'Hct Donor Kustom (kosong = standar)',u:'%',v:'',opt:1,ph:'70 (PRC) / 40 (WB)'}
+ ],
+ adv:[
+   {k:'hprc',l:'Standar Hct Donor PRC',u:'%',v:70},
+   {k:'hwb',l:'Standar Hct Donor Whole Blood (WB)',u:'%',v:40},
+   {k:'minhct',l:'Ambang Kritis Hct CPB',u:'%',v:24}
+ ],
+ calc:(i,c)=>{
+   if(i.hct>=100)throw Error('Pre-CPB Hematocrit harus < 100%.');
+   const ref=i.ebvRef==='table29'?'table29':'castaneda';
+   const info=getEbvFactor(ref,i.w,i.sex);
+   const ebv=i.w*info.factor;
+   const ptHctDec=i.hct/100;
+   const cpbHctDec=i.thct/100;
+   const iv=i.iv>0?i.iv:0;
+   const rcv=ebv*ptHctDec;
+   const sysVol=ebv+i.prime+iv;
+   const initHctDec=sysVol>0?rcv/sysVol:0;
+   const initHctPct=initHctDec*100;
+   const donorPct=(i.dhct>0)?i.dhct:(i.dtype==='wb'?c.hwb:c.hprc);
+   if(donorPct<=0||donorPct>100)throw Error('Hct darah donor harus antara 1–100%.');
+   const donorDec=donorPct/100;
+   const donorLbl=i.dhct>0?`Kustom (${fx(donorPct,1)}%)`:(i.dtype==='wb'?`WB (${fx(c.hwb,0)}% / ${fx(donorDec,2)})`:`PRC (${fx(c.hprc,0)}% / ${fx(donorDec,2)})`);
+   const rawVolReq=(((ebv+i.prime)*cpbHctDec)-(ebv*ptHctDec))/donorDec;
+   const volReq=Math.max(0,rawVolReq);
+   const warn=initHctPct<c.minhct;
+   return{
+     st:warn?'warn':'ok',
+     rows:[
+       R('Acuan Aktif · Faktor EBV',`${info.refName} · ${info.factor} mL/kg (${info.label})`,''),
+       R('Estimated Blood Volume (EBV / PBV)',fx(ebv,0),'mL',1),
+       R('Red Cell Volume (Pre-CPB)',fx(rcv,1),'mL'),
+       R('System Volume (EBV + Prime + IV)',fx(sysVol,0),'mL'),
+       R('Predicted Initial Hct on Bypass',fx(initHctPct,1),'%',1,warn),
+       R('Vol Req Darah Donor ('+(i.dtype==='wb'?'WB':'PRC')+')',(rawVolReq>0?'+':'')+fx(volReq,1),'mL',1)
+     ],
+     tbl:{
+       top:'PERBANDINGAN ACUAN FAKTOR PENGALI EBV (mL/kg)',
+       h:['Kategori Berat Badan','Tabel Castaneda','EBV berdasarkan Berat Badan'],
+       r:[
+         ['< 10 kg','85 mL/kg','85 mL/kg'],
+         ['10 – <20 kg (10–20)','80 mL/kg','80 mL/kg'],
+         ['20 – <30 kg','75 mL/kg','75 mL/kg (rentang 20–45 kg)'],
+         ['30 – <40 kg','70 mL/kg','75 mL/kg (rentang 20–45 kg)'],
+         ['40 – 45 kg','65 mL/kg (≥ 40 kg)','75 mL/kg (rentang 20–45 kg)'],
+         ['> 45 kg Dewasa (Pria)','65 mL/kg','70 mL/kg'],
+         ['> 45 kg Dewasa (Wanita)','65 mL/kg','60 mL/kg']
+       ],
+       leg:'Batas rentang: Castaneda (<10, 10–<20, 20–<30, 30–<40, ≥40 kg); EBV berdasarkan Berat Badan (<10, 10–<20, 20–45 kg, >45 kg dewasa Pria 70 / Wanita 60 mL/kg).'
+     },
+     note:(warn?`Peringatan: Prediksi Initial Hct (${fx(initHctPct,1)}%) di bawah ambang ${fx(c.minhct,0)}%. `:'Initial Hct on bypass berada di atas ambang kritis. ')+
+          `Rumus Initial Hct = (EBV × Pre-CPB Hct) ÷ (EBV + CPB Prime + Pre-CPB IV). `+
+          (rawVolReq>0
+            ?`Untuk menaikkan Hct sirkulasi (EBV + ECCV) ke target ${fx(i.thct,1)}%, dibutuhkan penambahan ${donorLbl} sebanyak ${fx(volReq,1)} mL.`
+            :`Hct awal sudah memenuhi/melebihi target ${fx(i.thct,1)}%, sehingga tidak diperlukan penambahan darah donor (Vol Req = 0 mL).`)
+   };
+ }
+}
+];
+'ffbbbbboaobaofabb'.split('').forEach((c,k)=>M[k].cat=c);
+
+let cur,ci,last;
+const IC='w-full rounded-lg border-2 border-slate-300 bg-white px-3 py-3 min-h-[3rem] lg:py-2 lg:min-h-[2.5rem] text-base focus:border-teal-600 focus:outline-none';
+const ICN=p=>`<svg viewBox="0 0 24 24" class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${p}"/></svg>`;
+const HB_='<a href="#" class="block text-center rounded-lg bg-[#0F172A] text-white font-bold px-4 py-3.5 min-h-[3rem]">← KEMBALI KE PINTU UTAMA</a>';
+
+function resolveVal(f) {
+  const prof = getAutoProfile();
+  if (f.g && P[f.g] !== undefined) return P[f.g];
+  if (f.auto && prof[f.auto] !== undefined) return prof[f.auto];
+  return f.v !== undefined ? f.v : '';
+}
+
+// Menggunakan type="text" + inputmode="decimal" + pattern agar iOS menampilkan keypad numerik & mengizinkan koma (,) maupun titik (.) serta awalan 0.
+const field=(f,p)=>{const id=p+'_'+f.k,u=f.u||'',val=resolveVal(f),
+ sb=d=>`<button type="button" data-stp="${id}" data-d="${d}" data-s="${f.sp}" data-b="${f.sb||0}" class="stp flex-none" aria-label="${d>0?'Tambah':'Kurangi'}">${d>0?'+':'−'}</button>`,
+ inp=f.o?`<select id="${id}" class="${IC}">${f.o.map(([v,l])=>`<option value="${v}"${v==val?' selected':''}>${l}</option>`).join('')}</select>`
+ :`${f.sp?'<span class="flex items-stretch gap-1.5">'+sb(-1):''}<span class="relative block flex-1 min-w-0"><input id="${id}" type="text" inputmode="decimal" pattern="[0-9.,-]*" autocomplete="off" value="${val}" placeholder="${f.ph||''}" class="${IC} text-right dec-inp" style="${u?'padding-right:'+(u.length*.55+1.3)+'rem':''}">${u?`<span class="absolute right-2 top-1/2 -translate-y-1/2 rounded bg-slate-100 px-1.5 py-0.5 text-xs font-semibold text-slate-600 pointer-events-none">${u}</span>`:''}</span>${f.sp?sb(1)+'</span>':''}`,
+ tg=f.sp?'div':'label';
+ return `<${tg} class="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 sm:gap-3 py-2.5"><span class="text-sm font-semibold flex-1">${f.l}</span><span class="w-full ${f.sp?'sm:w-72':'sm:w-60'} flex-none">${inp}</span></${tg}>`};
+
+function renderAutoSummary() {
+  const box = $('#autoSummary');
+  if (!box) return;
+  const prof = getAutoProfile();
+  const wVal = num(P.w), hVal = num(P.h);
+  const valid = wVal > 0 && hVal > 0;
+  if (!valid) {
+    box.innerHTML = `<div class="rounded-2xl bg-rose-50 border border-rose-300 p-4 text-rose-900 text-sm font-medium">Lengkapi <b>Berat Badan (kg)</b> dan <b>Tinggi Badan (cm)</b> untuk memunculkan ringkasan perfusi otomatis.</div>`;
+    return;
+  }
+  const bMost = bsa(wVal, hVal, 'mosteller');
+  const bHay = bsa(wVal, hVal, 'haycock');
+  const bActive = bsa(wVal, hVal, 'dubois');
+  const ebv = wVal * prof.bv;
+  const bfr24 = bActive * 2.4;
+  const bfr22 = bActive * 2.2;
+  const bfrKg = (wVal * prof.flowKg) / 1000;
+  const cn = canRec(bfr24, wVal), hepD = wVal * HEPK;
+  const hbVal = num(P.hb), thbVal = num(P.targetHb) > 0 ? num(P.targetHb) : 8, vpVal = num(P.prime);
+  const canCheckPrime = hbVal > 0 && thbVal > 0 && vpVal >= 0;
+  const maxPrime = canCheckPrime ? ebv * (hbVal - thbVal) / thbVal : NaN;
+  const primeDiff = canCheckPrime ? maxPrime - vpVal : NaN;
+  const predHb = canCheckPrime ? (ebv * hbVal) / (ebv + vpVal) : NaN;
+  const predHct = predHb * 3;
+  const primeOver = canCheckPrime && (maxPrime <= 0 || vpVal > maxPrime);
+
+  box.innerHTML = `
+  <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5">
+    <div class="flex flex-wrap items-center justify-between gap-2 pb-3 mb-3 border-b border-slate-100">
+      <div>
+        <span class="text-[11px] font-bold uppercase tracking-wider text-teal-700">Ringkasan Otomatis</span>
+        <h3 class="text-base font-extrabold text-slate-900">${prof.label}</h3>
+      </div>
+      <span class="text-xs bg-teal-50 text-teal-800 border border-teal-200/80 px-2.5 py-1 rounded-full font-semibold">Du Bois · ${prof.bv} mL/kg</span>
+    </div>
+
+    <div class="grid grid-cols-2 gap-2.5">
+      <div class="bg-slate-50 rounded-xl p-3 border border-slate-200/70">
+        <div class="text-[11px] text-slate-500 font-semibold">BSA (Du Bois)</div>
+        <div class="text-xl sm:text-2xl font-extrabold text-teal-700 mt-0.5">${fx(bActive)} <span class="text-xs font-normal text-slate-500">m²</span></div>
+        <div class="text-[11px] text-slate-400 mt-0.5">Mosteller: ${fx(bMost)} m² · Haycock: ${fx(bHay)} m²</div>
+      </div>
+      <div class="bg-slate-50 rounded-xl p-3 border border-slate-200/70">
+        <div class="text-[11px] text-slate-500 font-semibold">Estimated Blood Volume</div>
+        <div class="text-xl sm:text-2xl font-extrabold text-slate-800 mt-0.5">${fx(ebv, 0)} <span class="text-xs font-normal text-slate-500">mL</span></div>
+        <div class="text-[11px] text-slate-400 mt-0.5">${prof.ebvInfo.refName}</div>
+      </div>
+      <div class="bg-slate-50 rounded-xl p-3 border border-slate-200/70">
+        <div class="text-[11px] text-slate-500 font-semibold">Target BFR (CI 2.2–2.4)</div>
+        <div class="text-xl sm:text-2xl font-extrabold text-teal-700 mt-0.5">${fx(bfr22)}–${fx(bfr24)} <span class="text-xs font-normal text-slate-500">lpm</span></div>
+        <div class="text-[11px] text-slate-400 mt-0.5">Weight (${prof.flowKg} mL/kg): ${fx(bfrKg)} lpm</div>
+      </div>
+      <div class="bg-slate-50 rounded-xl p-3 border border-slate-200/70">
+        <div class="text-[11px] text-slate-500 font-semibold">Heparin Awal (${HEPK} IU/kg)</div>
+        <div class="text-xl sm:text-2xl font-extrabold text-slate-800 mt-0.5">${fx(hepD,0)} <span class="text-xs font-normal text-slate-500">IU</span></div>
+        <div class="text-[11px] text-slate-400 mt-0.5">Protamin ${fx(hepD*.8/100,0)}–${fx(hepD/100,0)} mg</div>
+      </div>
+    </div>
+
+    ${canCheckPrime ? `
+    <div class="mt-2.5 rounded-xl p-3 border ${primeOver ? 'bg-rose-50 border-crimson text-rose-900' : 'bg-teal-50/70 border-teal-600/30 text-teal-900'}">
+      <div class="flex flex-wrap items-center justify-between gap-1.5">
+        <span class="text-xs font-extrabold">${primeOver ? '⚠️ Priming Melebihi Batas Aman' : '✅ Priming Dalam Batas Aman'}</span>
+        <span class="text-[11px] font-semibold">Prediksi Hb: <b>${fx(predHb,1)} g/dL</b> (~${fx(predHct,0)}%)</span>
+      </div>
+      <div class="mt-1 flex flex-wrap items-center justify-between gap-2 text-xs opacity-90">
+        <span>Maks. prime: <b>${maxPrime <= 0 ? '0 mL' : fx(maxPrime,0) + ' mL'}</b></span>
+        <span>${primeOver ? 'Kelebihan: +' + fx(Math.abs(primeDiff),0) + ' mL' : 'Margin sisa: ' + fx(primeDiff,0) + ' mL'}</span>
+      </div>
+      ${primeOver ? `<p class="mt-1.5 text-[11px] leading-snug">Pertimbangkan <b>RAP/VAP minimal ${fx(Math.max(0, vpVal - Math.max(0, maxPrime)),0)} mL</b> atau PRBC. <a href="#m7" class="underline font-bold">Detail →</a></p>` : ''}
+    </div>` : ''}
+
+    <details class="mt-2.5 bg-slate-50 rounded-xl border border-slate-200/80 group">
+      <summary class="px-3 py-2.5 text-xs font-bold text-slate-700 cursor-pointer flex items-center justify-between list-none">
+        <span>Kanula Cepat: Arteri ${cn.a?cn.a.fr:'—'} Fr · Vena 1-Stage ${cn.v.single} Fr</span>
+        <span class="text-teal-700 font-semibold group-open:hidden">Lihat detail ▾</span>
+        <span class="text-slate-400 font-semibold hidden group-open:inline">Tutup ▴</span>
+      </summary>
+      <div class="px-3 pb-3 pt-1 border-t border-slate-200/60">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-[11px] text-slate-500">Kategori BB: <b>${cn.v.band}</b></span>
+          <a href="#m14" class="text-[11px] font-bold text-teal-700 hover:underline">Tabel Lengkap →</a>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5 text-xs">
+          <div class="flex justify-between items-center bg-white rounded-lg px-2.5 py-1.5 border border-slate-200/70">
+            <span class="text-slate-500">Arteri Ang/Str</span>
+            <b>${cn.a?cn.a.fr:'—'} / ${cn.aStr?cn.aStr.fr:'—'} Fr</b>
+          </div>
+          <div class="flex justify-between items-center bg-white rounded-lg px-2.5 py-1.5 border border-slate-200/70">
+            <span class="text-slate-500">Single / Double</span>
+            <b class="text-teal-700">${cn.v.single} / ${cn.v.twoStage==='—'?'—':cn.v.twoStage} Fr</b>
+          </div>
+          <div class="flex justify-between items-center bg-white rounded-lg px-2.5 py-1.5 border border-slate-200/70">
+            <span class="text-slate-500">IVC (2/3-can)</span>
+            <b>${cn.v.twoIvc} / ${cn.v.threeIvc} Fr</b>
+          </div>
+          <div class="flex justify-between items-center bg-white rounded-lg px-2.5 py-1.5 border border-slate-200/70">
+            <span class="text-slate-500">SVC (2/3-can)</span>
+            <b>${cn.v.twoSvc} / ${cn.v.threeSvc} Fr</b>
+          </div>
+          <div class="flex justify-between items-center bg-white rounded-lg px-2.5 py-1.5 border border-slate-200/70">
+            <span class="text-slate-500">RA (3-can)</span>
+            <b>${cn.v.threeRa} Fr</b>
+          </div>
+          <div class="flex justify-between items-center bg-white rounded-lg px-2.5 py-1.5 border border-slate-200/70">
+            <span class="text-slate-500">Femoral</span>
+            <b>${cn.v.femoral} Fr</b>
+          </div>
+        </div>
+      </div>
+    </details>
+  </div>`;
+}
+
+function home(){
+  cur=null;
+  updateBadge();
+  $('#app').classList.remove('max-lg:pb-28');
+  $('#view').innerHTML=`
+  <!-- PINTU UTAMA: DATA PASIEN -->
+  <div class="grid lg:grid-cols-2 gap-4 mb-5 items-start">
+  <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5">
+    <div class="flex items-center justify-between gap-2 mb-3">
+      <div>
+        <span class="text-[11px] font-bold uppercase tracking-wider text-teal-700">Pintu Utama</span>
+        <h2 class="text-lg font-extrabold text-[#0F172A]">Data Pasien</h2>
+      </div>
+      <button id="resetPatient" class="text-xs font-semibold text-slate-500 hover:text-crimson bg-slate-100 px-2.5 py-1.5 rounded-lg">Reset</button>
+    </div>
+
+    <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+      <div>
+        <label class="block text-xs font-bold text-slate-600 mb-1">Berat Badan</label>
+        <span class="relative block">
+          <input id="p_w" type="text" inputmode="decimal" pattern="[0-9.,]*" autocomplete="off" value="${P.w}" placeholder="70" class="${IC} text-right pr-10">
+          <span class="absolute right-2 top-1/2 -translate-y-1/2 rounded bg-slate-100 px-1.5 py-0.5 text-xs font-semibold text-slate-600 pointer-events-none">kg</span>
+        </span>
+      </div>
+      <div>
+        <label class="block text-xs font-bold text-slate-600 mb-1">Tinggi Badan</label>
+        <span class="relative block">
+          <input id="p_h" type="text" inputmode="decimal" pattern="[0-9.,]*" autocomplete="off" value="${P.h}" placeholder="170" class="${IC} text-right pr-11">
+          <span class="absolute right-2 top-1/2 -translate-y-1/2 rounded bg-slate-100 px-1.5 py-0.5 text-xs font-semibold text-slate-600 pointer-events-none">cm</span>
+        </span>
+      </div>
+      <div class="col-span-2 sm:col-span-1">
+        <label class="block text-xs font-bold text-slate-600 mb-1">Jenis Kelamin</label>
+        <select id="p_sex" class="${IC}">
+          <option value="M"${P.sex==='M'?' selected':''}>Laki-laki</option>
+          <option value="F"${P.sex==='F'?' selected':''}>Perempuan</option>
+        </select>
+      </div>
+      <div class="col-span-2 sm:col-span-1">
+        <label class="block text-xs font-bold text-slate-600 mb-1">Usia Pasien</label>
+        <div class="flex gap-1.5">
+          <input id="p_usia" type="text" inputmode="decimal" pattern="[0-9.,]*" autocomplete="off" value="${P.usia}" placeholder="45" class="${IC} text-right">
+          <select id="p_unitUsia" class="rounded-lg border-2 border-slate-300 bg-slate-50 px-2 py-2 text-xs font-bold focus:border-teal-600 focus:outline-none">
+            <option value="thn"${P.unitUsia==='thn'?' selected':''}>Thn</option>
+            <option value="bln"${P.unitUsia==='bln'?' selected':''}>Bln</option>
+            <option value="hari"${P.unitUsia==='hari'?' selected':''}>Hari</option>
+          </select>
+        </div>
+      </div>
+      <div>
+        <label class="block text-xs font-bold text-slate-600 mb-1">Hb Awal</label>
+        <span class="relative block"><input id="p_hb" type="text" inputmode="decimal" pattern="[0-9.,]*" autocomplete="off" value="${P.hb}" class="${IC} text-right pr-14"><span class="absolute right-2 top-1/2 -translate-y-1/2 rounded bg-slate-100 px-1.5 py-0.5 text-xs font-semibold text-slate-600 pointer-events-none">g/dL</span></span>
+      </div>
+      <div>
+        <label class="block text-xs font-bold text-slate-600 mb-1">Priming Sirkuit</label>
+        <span class="relative block"><input id="p_prime" type="text" inputmode="decimal" pattern="[0-9.,]*" autocomplete="off" value="${P.prime}" class="${IC} text-right pr-12"><span class="absolute right-2 top-1/2 -translate-y-1/2 rounded bg-slate-100 px-1.5 py-0.5 text-xs font-semibold text-slate-600 pointer-events-none">mL</span></span>
+      </div>
+    </div>
+
+    <details class="mt-3 pt-2.5 border-t border-slate-100 group">
+      <summary class="text-xs font-bold text-slate-600 cursor-pointer flex items-center justify-between list-none">
+        <span>Identitas Cetak, Target Hb (${P.targetHb} g/dL) & Acuan EBV</span>
+        <span class="text-teal-700 group-open:hidden">Atur ▾</span>
+        <span class="text-slate-400 hidden group-open:inline">Sembunyikan ▴</span>
+      </summary>
+      <div class="mt-3 grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">Nama / Inisial</label>
+          <input id="p_nama" type="text" value="${P.nama}" placeholder="Tn. Budi" class="${IC}">
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">No. Rekam Medis</label>
+          <input id="p_rm" type="text" value="${P.rm}" placeholder="12-34-56-78" class="${IC}">
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">Target Min. Hb CPB</label>
+          <span class="relative block"><input id="p_targetHb" type="text" inputmode="decimal" pattern="[0-9.,]*" autocomplete="off" value="${P.targetHb}" class="${IC} text-right pr-14"><span class="absolute right-2 top-1/2 -translate-y-1/2 rounded bg-slate-100 px-1.5 py-0.5 text-xs font-semibold text-slate-600 pointer-events-none">g/dL</span></span>
+        </div>
+      </div>
+      <div class="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+        <span class="text-xs font-semibold text-slate-500">Acuan EBV:</span>
+        <div class="inline-flex rounded-lg bg-slate-100 p-1 gap-1" role="group" aria-label="Toggle Acuan EBV Global">
+          <button type="button" data-global-ebv="castaneda" class="px-2.5 py-1 rounded-md text-xs font-bold transition ${P.ebvRef!=='table29'?'bg-teal-700 text-white shadow-sm':'text-slate-600'}">Castaneda</button>
+          <button type="button" data-global-ebv="table29" class="px-2.5 py-1 rounded-md text-xs font-bold transition ${P.ebvRef==='table29'?'bg-teal-700 text-white shadow-sm':'text-slate-600'}">EBV Berat Badan</button>
+        </div>
+      </div>
+    </details>
+  </section>
+  <section id="autoSummary"></section>
+  </div>
+
+  <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+    <div>
+      <h3 class="text-base font-extrabold text-[#0F172A]">Modul Kalkulator Klinis</h3>
+      <span class="text-xs text-slate-500">Otomatis terisi dari data pasien</span>
+    </div>
+    <div class="flex gap-2">
+      <button id="printAll" class="rounded-xl bg-teal-700 text-white font-bold px-3.5 py-2.5 text-xs sm:text-sm">🖨️ Ringkasan A4</button>
+      <button id="previewAll" class="rounded-xl bg-slate-800 text-white font-bold px-3.5 py-2.5 text-xs sm:text-sm">📄 Lembar Cetak (<span id="bkn">${BK.length}</span>)</button>
+    </div>
+  </div>
+  <div id="tabs" class="flex gap-2 overflow-x-auto pb-2 mb-3">${CATS.map(([k,l])=>`<button data-f="${k}" class="tab">${l}</button>`).join('')}</div>
+  <div id="grid" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3"></div>`;
+
+  renderGrid();
+  $('#tabs').onclick=e=>{const b=e.target.closest('[data-f]');if(b){FILT=b.dataset.f;renderGrid()}};
+  $('#printAll').onclick=()=>printAll();
+  $('#previewAll').onclick=previewAll;
+  $('#sbar').classList.add('hidden');
+  renderAutoSummary();
+
+  const bindText = (id, key) => {
+    const el = $('#'+id);
+    if (!el) return;
+    el.addEventListener('input', () => {
+      P[key] = el.value;
+      saveP();
+      renderAutoSummary();
+    });
+  };
+  const bindDec = (id, key) => {
+    const el = $('#'+id);
+    if (!el) return;
+    bindDecimalInput(el, (val) => {
+      P[key] = val;
+      saveP();
+      renderAutoSummary();
+    });
+  };
+
+  bindText('p_nama', 'nama');
+  bindText('p_rm', 'rm');
+  bindText('p_sex', 'sex');
+  bindDec('p_usia', 'usia');
+  bindText('p_unitUsia', 'unitUsia');
+  bindDec('p_w', 'w');
+  bindDec('p_h', 'h');
+  bindDec('p_hb', 'hb');
+  bindDec('p_targetHb', 'targetHb');
+  bindDec('p_prime', 'prime');
+
+  document.querySelectorAll('[data-global-ebv]').forEach(btn => {
+    btn.onclick = () => {
+      P.ebvRef = btn.dataset.globalEbv;
+      saveP();
+      home();
+    };
+  });
+
+  $('#resetPatient').onclick = () => {
+    P = { nama:'', rm:'', usia:45, unitUsia:'thn', sex:'M', w:70, h:170, hb:12, targetHb:8, prime:1500, ebvRef:'castaneda' };
+    saveP();
+    home();
+  };
+}
+
+let SIM_MODE = false, errTimer = null;
+
+function open(k){
+  ci=k;cur=M[k];last=null;
+  clearTimeout(errTimer);
+  updateBadge();
+  $('#app').classList.add('max-lg:pb-28');
+  const prof = getAutoProfile();
+  const usiaTxt = `${P.usia || '-'} ${P.unitUsia === 'thn' ? 'Thn' : P.unitUsia === 'bln' ? 'Bln' : 'Hari'}`;
+  const hasGlobalFields = cur.in.some(f => f.g);
+
+  $('#view').innerHTML=`<div>
+  <div class="flex flex-wrap items-center justify-between gap-2 mb-3 bg-slate-800 text-white rounded-xl px-3.5 py-2.5 text-xs">
+    <a href="#" class="font-bold text-teal-300 hover:underline flex items-center gap-1">← Pintu Utama</a>
+    <span class="text-slate-300 font-medium truncate">${P.nama ? P.nama+' · ' : ''}${usiaTxt} (${P.sex==='M'?'L':'P'}) · ${P.w} kg · ${prof.label}</span>
+  </div>
+
+  <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+    <div class="flex items-center gap-2.5 min-w-0">
+      <span class="text-teal-700 flex-none">${ICN(cur.ic)}</span>
+      <h2 class="text-lg sm:text-xl font-extrabold text-[#0F172A] leading-tight">${k+1}. ${cur.t}</h2>
+    </div>
+    ${hasGlobalFields ? `<label class="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1.5 rounded-lg bg-slate-100 border border-slate-200 cursor-pointer select-none" title="Aktifkan agar perubahan input di modul ini tidak mengubah Data Pasien utama">
+      <input id="simToggle" type="checkbox" ${SIM_MODE?'checked':''} class="accent-teal-700">
+      <span>Mode Simulasi</span>
+    </label>` : ''}
+  </div>
+
+  <div class="grid lg:grid-cols-12 gap-5 items-start"><div class="lg:col-span-5">
+  ${cur.ebvToggle ? (() => {
+    const ref = P.ebvRef === 'table29' ? 'table29' : 'castaneda';
+    const info = getEbvFactor(ref, P.w, P.sex);
+    return `<div class="mb-3 bg-white rounded-xl border border-slate-200 p-3 shadow-sm">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+        <span class="text-xs font-extrabold uppercase tracking-wider text-teal-700">Acuan EBV</span>
+        <span id="ebvLiveBadge" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-teal-50 text-teal-800">${info.factor} mL/kg (${info.label})</span>
+      </div>
+      <div class="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-lg" role="group" aria-label="Pilih acuan EBV">
+        <button type="button" data-ebv-tog="castaneda" aria-pressed="${ref==='castaneda'}" class="py-2 px-3 rounded-md text-xs font-bold transition ${ref==='castaneda'?'bg-teal-700 text-white shadow':'text-slate-600 hover:text-slate-900'}">Castaneda</button>
+        <button type="button" data-ebv-tog="table29" aria-pressed="${ref==='table29'}" class="py-2 px-3 rounded-md text-xs font-bold transition ${ref==='table29'?'bg-teal-700 text-white shadow':'text-slate-600 hover:text-slate-900'}">EBV Berat Badan</button>
+      </div>
+    </div>`;
+  })() : ''}
+  <div class="bg-white rounded-xl border border-slate-200 px-4 divide-y divide-slate-100">${cur.in.map(f=>field(f,'i')).join('')}</div>
+  ${cur.pre?`<div class="flex flex-wrap gap-1.5 mt-2.5">${cur.pre.map(([l,p])=>`<button data-p="${p}" class="rounded-lg bg-teal-50 border border-teal-200 text-teal-800 font-semibold px-2.5 py-1.5 text-xs">${l}</button>`).join('')}</div>`:''}
+  <details class="mt-3 bg-white rounded-xl border border-slate-200 px-4 py-3"><summary class="text-xs font-bold text-slate-600 cursor-pointer">Konstanta & Parameter Lanjutan</summary>
+   <div class="divide-y divide-slate-100 mt-2">${cur.adv.map(f=>field(f,'c')).join('')}</div>
+   <button id="rc" class="mt-3 rounded-lg bg-slate-200 px-3 py-2 text-xs font-semibold">Reset Konstanta ke Default</button></details>
+  <div class="flex gap-2 mt-3"><button id="calc" class="flex-1 rounded-lg bg-teal-700 text-white font-bold px-4 py-3 min-h-[2.75rem] text-sm">HITUNG ULANG</button><button id="rst" class="rounded-lg bg-slate-200 text-slate-700 font-bold px-4 py-3 min-h-[2.75rem] text-sm">RESET</button></div>
+  </div><div class="lg:col-span-7 lg:sticky lg:top-16 lg:max-h-[calc(100vh-5rem)] lg:overflow-auto"><div id="out"></div></div></div>
+  </div>`;
+
+  const simEl = $('#simToggle');
+  if (simEl) {
+    simEl.onchange = () => {
+      SIM_MODE = simEl.checked;
+      if (!SIM_MODE) run(true);
+    };
+  }
+
+  // Pasang normalisasi desimal iOS pada semua field angka di modul + kalkulasi real-time
+  document.querySelectorAll('.dec-inp').forEach(el => bindDecimalInput(el, () => {
+    run(true);
+  }));
+  document.querySelectorAll('#view select').forEach(sel => {
+    sel.addEventListener('change', () => {
+      if (sel.id === 'i_ebvRef') {
+        const val = sel.value === 'table29' ? 'table29' : 'castaneda';
+        if (!SIM_MODE) { P.ebvRef = val; saveP(); }
+        syncEbvToggleUI(val);
+      }
+      run(true);
+    });
+  });
+  document.querySelectorAll('[data-ebv-tog]').forEach(btn => {
+    btn.onclick = () => {
+      const val = btn.dataset.ebvTog === 'table29' ? 'table29' : 'castaneda';
+      if (!SIM_MODE) { P.ebvRef = val; saveP(); }
+      const sel = $('#i_ebvRef');
+      if (sel) sel.value = val;
+      syncEbvToggleUI(val);
+      run(true);
+    };
+  });
+
+  $('#calc').onclick=()=>run(false);
+  $('#rst').onclick=()=>open(k);
+  $('#rc').onclick=()=>{cur.adv.forEach(f=>$('#c_'+f.k).value=resolveVal(f));run(true);};
+  document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{const e=$('#c_'+b.dataset.p);$('#i_'+(cur.pt||'rate')).value=e?e.value:b.dataset.p;run(false);});
+
+  // Auto-calculate saat modul dibuka
+  run(true);
+}
+
+const get=(fs,p)=>{const o={};fs.forEach(f=>{const e=$('#'+p+'_'+f.k);o[f.k]=f.o?e.value:num(e.value)});return o};
+const err=(m,silent=false)=>{
+  clearTimeout(errTimer);
+  const show=()=>{last=null;$('#sbar').classList.add('hidden');$('#out').innerHTML=`<div class="mt-3 rounded-xl bg-rose-50 border border-crimson text-rose-900 p-3 text-sm font-medium">${m}</div>`;};
+  if(silent){errTimer=setTimeout(show,550);}else{show();}
+  return false;
+};
+
+function syncEbvToggleUI(ref) {
+  document.querySelectorAll('[data-ebv-tog]').forEach(b => {
+    const active = b.dataset.ebvTog === ref;
+    b.setAttribute('aria-pressed', String(active));
+    b.className = 'py-2 px-3 rounded-md text-xs font-bold transition ' + (active ? 'bg-teal-700 text-white shadow' : 'text-slate-600 hover:text-slate-900');
+  });
+  const badge = $('#ebvLiveBadge');
+  if (badge) {
+    const wEl = $('#i_w'), sEl = $('#i_sex');
+    const wVal = wEl ? num(wEl.value) : num(P.w);
+    const sVal = sEl ? sEl.value : P.sex;
+    const info = getEbvFactor(ref, wVal, sVal);
+    badge.textContent = `${info.factor} mL/kg (${info.label})`;
+  }
+}
+
+function run(silent=false){
+ clearTimeout(errTimer);
+ const i=get(cur.in,'i'),c=get(cur.adv,'c');
+ if(c.cpal>0)CPA=c.cpal;
+ // Sinkronkan kembali ke Data Utama hanya jika Mode Simulasi tidak aktif
+ if(!SIM_MODE){
+   cur.in.forEach(f=>{
+     if(!f.g)return;
+     if(f.o){if(i[f.k]&&i[f.k]!==P[f.g]){P[f.g]=i[f.k];saveP()}}
+     else if(i[f.k]>0&&i[f.k]!==num(P[f.g])){P[f.g]=i[f.k];saveP()}
+   });
+ }
+ if(cur.ebvToggle) syncEbvToggleUI(i.ebvRef==='table29'?'table29':'castaneda');
+
+ for(const f of cur.in){if(f.o)continue;if(f.opt){if($('#i_'+f.k).value.trim()!==''&&!(i[f.k]>=0))return err(`"${f.l}" harus berupa angka ≥ 0.`,silent)}else if(!(i[f.k]>0))return err(`Isi "${f.l}" dengan angka lebih dari 0.`,silent)}
+ for(const f of cur.adv)if(!f.o&&!(c[f.k]>0))return err(`Konstanta "${f.l}" harus berupa angka lebih dari 0.`,silent);
+ let r;try{r=cur.calc(i,c)}catch(e){return err(e.message,silent)}
+ if(r.rows.some(x=>/NaN|Infinity/.test(x.v)))return err('Hasil tidak valid. Periksa kembali input dan konstanta.',silent);
+ last={i,c,r,t:new Date()};
+ const warn=r.st==='warn';
+ $('#out').innerHTML=`<div class="rounded-xl bg-white p-4 shadow-sm ${warn?'border-2 border-crimson':'border border-slate-200'}">
+  ${SIM_MODE?`<div class="mb-2.5 text-[11px] font-semibold bg-slate-100 text-slate-600 rounded-lg px-2.5 py-1.5">🧪 Mode Simulasi aktif — perubahan di modul ini tidak mengubah Data Pasien utama.</div>`:''}
+  ${r.rows.map(x=>`<div class="flex justify-between items-baseline gap-2 py-1.5 border-b border-slate-100 last:border-0"><span class="font-medium text-sm">${x.l}</span><span class="text-right ${x.b?'text-3xl lg:text-4xl font-extrabold':'text-base font-bold'} tabular-nums ${x.c?'text-crimson':x.b?'text-teal-700':''}">${x.v} <span class="text-xs font-normal text-slate-500">${x.u||''}</span></span></div>`).join('')}
+  ${tbl(r.tbl,0)}
+  <p class="mt-3 text-xs sm:text-sm leading-relaxed rounded-lg p-3 border-l-4 ${warn?'bg-rose-50 border-crimson text-rose-900':'bg-teal-50/80 border-teal-600 text-teal-900'}"><b>${warn?'Peringatan':'Catatan'}:</b> ${r.note}</p>
+  <div class="mt-3 flex flex-wrap gap-2">
+    <button id="pa" class="flex-1 rounded-lg bg-teal-700 text-white font-bold px-3.5 py-2.5 text-xs sm:text-sm">＋ Lembar Cetak (${BK.length})</button>
+    <button id="pp" class="rounded-lg border border-slate-300 font-bold px-3.5 py-2.5 text-xs sm:text-sm">Cetak Modul</button>
+    <button id="pv" class="rounded-lg border border-teal-700 text-teal-800 font-bold px-3.5 py-2.5 text-xs sm:text-sm">Pratinjau Semua</button>
+  </div></div>`;
+ $('#pp').onclick=preview;$('#pv').onclick=previewAll;
+ $('#pa').onclick=()=>{bkAdd(ci,i,c,r,0);$('#pa').textContent='✓ Tersimpan ('+BK.length+')'};
+ sbarSet(r,warn);return true}
+
+function tbl(t,p){if(!t)return'';const PD=p===2?'p-0.5 text-[9px]':'p-1';const B=p?'border border-black':'border border-slate-300',N=x=>{const v=num(x);return t.nr&&!isNaN(v)&&v>=t.nr[0]&&v<=t.nr[1]},S=p?'':'sticky top-0 z-10';
+ const calloutHtml = (!p && t.callout) ? `<div class="mt-3 mb-1.5 rounded-lg bg-amber-50/90 dark:bg-slate-800/90 border border-amber-300/70 dark:border-slate-600 px-3 py-1.5 text-xs text-slate-800 dark:text-slate-200">${t.callout}</div>` : '';
+ const chipsHtml = (!p && t.chips && t.chips.length) ? `<div class="flex flex-wrap items-center gap-1.5 mt-2">${t.chips.map(ch=>`<span class="lg-chip ${ch.cls}"><span class="lg-dot" style="background:${ch.dot}"></span>${ch.lbl}</span>`).join('')}</div>` : '';
+ return `${calloutHtml}<div class="overflow-auto ${calloutHtml?'':'mt-3'} ${p?'':'max-h-[60vh] lg:max-h-none lg:overflow-visible'}"><table class="w-full text-center text-sm border-collapse"><thead>${t.top?`<tr><th class="${B} ${PD} bg-slate-200"></th><th colspan="${t.h.length-1}" class="${B} ${PD} bg-slate-200 font-extrabold">${t.top}</th></tr>`:''}<tr>${t.h.map((x,j)=>`<th class="${B} ${S} ${PD} ${j&&j-1===t.hc?'tbl-axis-hit':j&&N(x)?'tbl-norm':'bg-slate-100'}">${x}</th>`).join('')}</tr></thead><tbody>${t.r.map((row,a)=>`<tr>${row.map((x,j)=>{const hr=a===t.hr,hc=j>0&&j-1===t.hc;const cls=hr&&hc?'tbl-cell-hit':hr||hc?'tbl-axis-hit':j===0?(N(x)?'tbl-norm':'bg-slate-100'):'';return `<td class="${B} ${PD} ${j?'':'font-bold'} ${cls}">${x}</td>`}).join('')}</tr>`).join('')}</tbody></table></div>${chipsHtml}${t.leg?`<p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">${t.leg}</p>`:''}`}
+
+function preview(){if(!last&&!run())return;const{i,c,r,t}=last;
+ const usiaTxt = `${P.usia || '-'} ${P.unitUsia === 'thn' ? 'Tahun' : P.unitUsia === 'bln' ? 'Bulan' : 'Hari'} (${P.sex==='M'?'Laki-laki':'Perempuan'})`;
+ const rows=(fs,v)=>fs.map(f=>{let x=v[f.k];x=f.o?f.o.find(o=>o[0]==x)[1]:(Number.isNaN(x)?'—':x);return `<tr><td class="border border-black p-1">${f.l}</td><td class="border border-black p-1 text-right">${x} ${f.u||''}</td></tr>`}).join('');
+ const h3=s=>`<h3 class="font-bold mt-4 mb-1">${s}</h3>`;
+ $('#paper').innerHTML=`<h1 class="text-xl font-bold text-center">Perfusion Calculator</h1>
+ <h2 class="text-base font-semibold text-center">${cur.t}</h2>
+ <p class="text-center text-xs mb-3">Tanggal & waktu perhitungan: ${t.toLocaleString('id-ID')}</p>
+ <div class="grid grid-cols-2 gap-3 mb-2 text-xs border border-black p-2">
+  <div><b>Nama Pasien:</b> ${P.nama || '______________________'}</div>
+  <div><b>No. Rekam Medis:</b> ${P.rm || '______________________'}</div>
+  <div><b>Usia / Jenis Kelamin:</b> ${usiaTxt}</div>
+  <div><b>Operator / Perfusionis:</b> ______________________</div>
+ </div>
+ ${h3('Parameter Input')}<table class="w-full border-collapse">${rows(cur.in,i)}</table>
+ ${h3('Konstanta yang Dipakai')}<table class="w-full border-collapse">${rows(cur.adv,c)}</table>
+ ${h3('Hasil Kalkulasi')}<table class="w-full border-collapse">${r.rows.map(x=>`<tr><td class="border border-black p-1">${x.l}</td><td class="border border-black p-1 text-right font-bold">${x.v} ${x.u||''}</td></tr>`).join('')}</table>
+ ${tbl(r.tbl,1)}
+ ${tmBlock(0)}
+ ${h3('Catatan Klinis')}<p>${r.note}</p>
+ <p class="text-xs mt-6 pt-2 border-t border-black">Alat bantu edukasi/kalkulasi klinis. Verifikasi akhir oleh klinisi/perfusionis sesuai protokol institusi.</p>`;
+ $('#modal').classList.remove('hidden')}
+$('#bp').onclick=()=>window.print();
+$('#bc').onclick=()=>$('#modal').classList.add('hidden');
+
+function route(){$('#modal').classList.add('hidden');const m=/^#m(\d+)$/.exec(location.hash),k=m?m[1]-1:-1;M[k]?open(k):home();scrollTo(0,0)}
+
+function renderGrid(){
+ $('#grid').innerHTML=M.map((m,k)=>FILT==='all'||m.cat===FILT?`<a href="#m${k+1}" class="relative flex flex-col items-center justify-center gap-2 text-center min-h-[9.5rem] bg-white border border-slate-200 rounded-xl p-3 shadow-sm hover:border-teal-600 active:bg-teal-50">
+  <span class="absolute top-2 right-2 text-[10px] font-bold px-2 py-0.5 rounded-full ${m.autoReady?'bg-teal-100 text-teal-800':'bg-amber-100 text-amber-800'}">${m.autoReady?'Otomatis':'+ Input Tambahan'}</span>
+  <span class="text-teal-700 mt-2">${ICN(m.ic)}</span><span class="text-sm font-bold leading-tight">${m.t}</span></a>`:'').join('');
+ document.querySelectorAll('#tabs .tab').forEach(b=>{b.className='tab flex-none whitespace-nowrap rounded-full px-4 min-h-[2.75rem] text-sm font-bold border-2 '+(b.dataset.f===FILT?'bg-teal-700 text-white border-teal-700':'bg-white text-slate-700 border-slate-300')})}
+
+function sbarSet(r,warn){const b=r.rows.filter(x=>x.b).slice(0,2);if(!b.length)b.push(r.rows[0]);const s=$('#sbar');
+ s.innerHTML=`<div class="flex items-center justify-around gap-3">${b.map(x=>`<div class="min-w-0 text-center"><div class="text-[11px] text-slate-300 truncate">${x.l}</div><div class="text-2xl font-extrabold tabular-nums ${x.c||warn?'text-rose-400':'text-teal-300'}">${x.v} <span class="text-xs font-normal text-slate-300">${x.u||''}</span></div></div>`).join('')}</div>`;s.classList.remove('hidden')}
+
+function printAll(ret){
+ const w=num(P.w),h=num(P.h);if(!(w>0&&h>0)){if(ret)return'';alert('Lengkapi Berat Badan dan Tinggi Badan terlebih dahulu.');return}
+ const pr=getAutoProfile(),b=bsa(w,h,pr.bsaFormula),ebv=w*pr.bv,q24=b*2.4,q22=b*2.2,qkg=w*pr.flowKg/1000,hb=num(P.hb),vp=num(P.prime),cn=canRec(q24,w),hep=w*HEPK,lb=x=>x?`${x.fr} Fr (${x.mm} mm)`:'di luar tabel',
+ ok=hb>0&&vp>=0,circ=ok?ebv*hb/(ebv+vp):NaN,
+ usia=`${P.usia||'-'} ${P.unitUsia==='thn'?'Tahun':P.unitUsia==='bln'?'Bulan':'Hari'} (${P.sex==='M'?'Laki-laki':'Perempuan'})`,
+ row=(a,v)=>`<tr><td class="border border-black p-1 w-1/2">${a}</td><td class="border border-black p-1 text-right font-bold">${v}</td></tr>`,
+ h3=t=>`<h3 class="font-bold mt-3 mb-1">${t}</h3>`;
+ const html=`<h1 class="text-xl font-bold text-center">Perfusion Calculator · Ringkasan Pra-CPB</h1>
+ <p class="text-center text-xs mb-3">Dicetak: ${new Date().toLocaleString('id-ID')}</p>
+ <div class="grid grid-cols-2 gap-2 mb-1 text-xs border border-black p-2"><div><b>Nama Pasien:</b> ${P.nama||'______________________'}</div><div><b>No. RM:</b> ${P.rm||'______________________'}</div><div><b>Usia / JK:</b> ${usia}</div><div><b>Profil:</b> ${pr.label}</div></div>
+ ${h3('Antropometri & Aliran')}<table class="w-full border-collapse">${row('Berat Badan / Tinggi Badan',`${w} kg / ${h} cm`)}${row('BSA (Du Bois)',fx(b)+' m²')}${row('Estimated Blood Volume ('+pr.bv+' mL/kg)',fx(ebv,0)+' mL')}${row('Target BFR CI 2.2–2.4',fx(q22)+'–'+fx(q24)+' lpm')}${row('BFR by Weight ('+pr.flowKg+' mL/kg/mnt)',fx(qkg)+' lpm')}</table>
+ ${h3('Rekomendasi Kanula (Arteri berdasarkan BFR '+fx(q24)+' lpm · Vena berdasarkan BB '+w+' kg)')}<table class="w-full border-collapse">${row('Arteri Angled tip (Edwards)',lb(cn.a))}${row('Arteri Straight tip (DLP/Medtronic)',lb(cn.aStr))}${row('Vena IVC (Two / Three Cannula)',`${cn.v.twoIvc} Fr / ${cn.v.threeIvc} Fr`)}${row('Vena SVC (Two / Three Cannula)',`${cn.v.twoSvc} Fr / ${cn.v.threeSvc} Fr`)}${row('Vena RA (Three Cannula)',`${cn.v.threeRa} Fr`)}${row('Vena Single-stage / Double-stage',`${cn.s} Fr / ${cn.t==='—'?'n/a':cn.t+' Fr'}`)}</table>
+ ${(()=>{const thb=num(P.targetHb)>0?num(P.targetHb):8,pmax=ok?ebv*(hb-thb)/thb:NaN,pdiff=ok?pmax-vp:NaN,pstat=!ok?'—':(pmax<=0||vp>pmax?`MELEBIHI BATAS (+${fx(Math.abs(pdiff),0)} mL dari maks ${fx(Math.max(0,pmax),0)} mL)`:`AMAN (sisa margin ${fx(pdiff,0)} mL dari maks ${fx(pmax,0)} mL)`);return `${h3('Estimasi Hemodilusi & Batas Aman Priming (Target Hb ≥ '+fx(thb,1)+' g/dL)')}<table class="w-full border-collapse">${row('Hb Awal / Priming Saat Ini',ok?hb+' g/dL / '+vp+' mL':'—')}${row('Max Allowable Priming Volume',ok?fx(Math.max(0,pmax),0)+' mL':'—')}${row('Status Batas Aman Priming',pstat)}${row('Hb Sirkulasi Post-Dilusi',ok?fx(circ)+' g/dL':'—')}${row('Penurunan Hb',ok?fx(hb-circ)+' g/dL ('+fx((1-circ/hb)*100,0)+'%)':'—')}</table>`})()}
+ ${h3('Heparin & Protamin (default '+HEPK+' IU/kg; rentang 300–400)')}<table class="w-full border-collapse">${row('Initial Heparin Dose',fx(hep,0)+' IU ('+fx(hep/1000,1)+' mL @1000 IU/mL)')}${row('Rentang 300–400 IU/kg',fx(w*300,0)+'–'+fx(w*400,0)+' IU')}${row('Protamin 0.8–1.0 mg/100 IU',fx(hep*.8/100,0)+'–'+fx(hep/100,0)+' mg')}</table>
+ ${ret?'':tmBlock(0)}
+ <div class="grid grid-cols-2 gap-6 mt-8 text-xs"><div class="border-t border-black pt-1">Perfusionis</div><div class="border-t border-black pt-1">Ahli Bedah / Anestesi</div></div>
+ <p class="text-xs mt-4 pt-2 border-t border-black">Alat bantu edukasi/kalkulasi klinis. Nilai default (Hb, priming, kapasitas kanula) harus diverifikasi klinisi/perfusionis sesuai protokol institusi.</p>`;
+ if(ret)return html;$('#paper').innerHTML=html;$('#modal').classList.remove('hidden')}
+
+// ===== Lembar Cetak (kumpulkan hasil modul → satu pratinjau) =====
+let BK=[],COVER=true,CONS=false,COMPACT=true;
+try{BK=JSON.parse(localStorage.getItem('perf_bk'))||[]}catch(e){BK=[]}
+const bkSave=()=>{try{localStorage.setItem('perf_bk',JSON.stringify(BK))}catch(e){}const b=$('#bkn');if(b)b.textContent=BK.length};
+function bkAdd(k,i,c,r,d){const e={k,i,c,r,d:d?1:0,inc:1,t:Date.now()},j=BK.findIndex(x=>x.k===k);if(j>=0)BK[j]=e;else BK.push(e);BK.sort((a,b)=>a.k-b.k);bkSave()}
+function calcDef(k){const m=M[k],g=fs=>{const o={};fs.forEach(f=>{const v=resolveVal(f);o[f.k]=f.o?v:num(v)});return o},i=g(m.in),c=g(m.adv);
+ for(const f of m.in)if(!f.o&&!f.opt&&!(i[f.k]>0))return null;
+ for(const f of m.adv)if(!f.o&&!(c[f.k]>0))return null;
+ try{const r=m.calc(i,c);return r.rows.some(x=>/NaN|Infinity/.test(x.v))?null:{i,c,r}}catch(e){return null}}
+function sec(e){const m=M[e.k],cm=COMPACT,P1=cm?'p-0.5 text-[9px]':'p-1',
+ val=(f,v)=>{const x=v[f.k];return f.o?(f.o.find(o=>o[0]==x)||[0,x])[1]:(x==null||Number.isNaN(x)?'—':x)},
+ rows=(fs,v,lb)=>cm?`<p class="text-[9px] leading-tight mb-0.5"><b>${lb}:</b> ${fs.map(f=>`${f.l}: ${val(f,v)}${f.u?' '+f.u:''}`).join('; ')}</p>`
+ :`<table class="w-full border-collapse text-xs mt-0.5">${fs.map(f=>`<tr><td class="border border-black p-1">${f.l}</td><td class="border border-black p-1 text-right">${val(f,v)} ${f.u||''}</td></tr>`).join('')}</table>`,
+ wide=e.r.tbl&&e.r.tbl.h.length>5;
+ return `<div style="break-inside:avoid${cm&&wide?';column-span:all':''}" class="${cm?'mb-2':'mb-5'}"><div class="flex justify-between ${cm?'text-[8px]':'text-[11px]'} border-b border-black mb-0.5"><span>${P.nama||'Pasien'} · RM ${P.rm||'—'}</span><span>${new Date(e.t).toLocaleString('id-ID')}</span></div>
+ <h3 class="font-bold ${cm?'text-[11px]':'text-base'} mb-0.5">${e.k+1}. ${M[e.k].t}${e.d?' <span class="font-normal">(default)</span>':''}</h3>
+ ${rows(m.in,e.i,'Input')}${CONS?rows(m.adv,e.c,'Konstanta'):''}
+ <table class="w-full border-collapse mt-0.5">${e.r.rows.map(x=>`<tr><td class="border border-black ${P1}">${x.l}</td><td class="border border-black ${P1} text-right font-bold">${x.v} ${x.u||''}</td></tr>`).join('')}</table>
+ ${tbl(e.r.tbl,cm?2:1)}<p class="${cm?'text-[8px] leading-tight':'text-xs'} mt-0.5"><b>${e.r.st==='warn'?'Peringatan klinis':'Catatan klinis'}:</b> ${e.r.note}</p></div>`}
+function previewAll(){
+ const inc=BK.filter(e=>e.inc),cv=COVER?printAll(true):'',B='rounded bg-slate-200 px-3 py-2 font-bold';
+ $('#paper').innerHTML=`<div class="noprint border-2 border-dashed border-slate-400 rounded-lg p-3 mb-4 text-xs">
+  <div class="font-bold text-sm mb-2">Pratinjau Cetak Semua · ${inc.length} dari ${BK.length} modul dipilih</div>
+  <div class="flex flex-wrap gap-x-4 gap-y-1 mb-2"><label class="flex items-center gap-1.5"><input type="checkbox" data-cover ${COVER?'checked':''}> Sertakan Ringkasan Pra-CPB</label><label class="flex items-center gap-1.5"><input type="checkbox" data-compact ${COMPACT?'checked':''}> Mode hemat kertas (font kecil, 2 kolom)</label><label class="flex items-center gap-1.5"><input type="checkbox" data-cons ${CONS?'checked':''}> Sertakan tabel konstanta</label><label class="flex items-center gap-1.5"><input type="checkbox" data-tmp ${TMP?'checked':''}> Sertakan Catatan Waktu CPB / Cross-clamp / Plegi</label></div>
+  <div class="flex flex-wrap gap-2 mb-2"><button data-addall class="${B}">＋ Tambahkan semua modul yang belum ada (nilai saat ini/default)</button><button data-clear class="${B}">Kosongkan</button></div>
+  ${BK.length?BK.map((e,j)=>`<div class="flex items-center gap-2 py-1 border-t border-slate-300"><label class="flex-1 flex items-center gap-2"><input type="checkbox" data-inc="${j}" ${e.inc?'checked':''}> ${e.k+1}. ${M[e.k].t}${e.d?' <i>(default)</i>':''}</label><button data-rm="${j}" class="${B}">Hapus</button></div>`).join(''):'<p>Belum ada modul. Buka modul → “Tambah ke Lembar Cetak”, atau gunakan tombol tambah semua di atas.</p>'}
+  <p class="mt-2">Modul bertanda <i>(default)</i> memakai nilai bawaan: periksa dulu. Lalu tekan <b>Cetak / Simpan PDF</b>; Esc untuk menutup.</p></div>
+ ${cv?`<div style="${COMPACT?'font-size:10px;line-height:1.3;margin-bottom:8px':(inc.length?'break-after:page':'')}">${cv}</div>`:''}${TMP?`<div style="break-inside:avoid;margin-bottom:8px;${COMPACT?'font-size:10px;line-height:1.3':''}">${tmBlock(COMPACT)}</div>`:''}<div style="${COMPACT?'column-count:2;column-gap:12px':''}">${inc.map(sec).join('')}</div>`;
+ $('#pgs').textContent=COMPACT?'@page{margin:8mm}':'';
+ $('#modal').classList.remove('hidden')}
+$('#paper').onclick=e=>{const d=e.target.dataset;
+ if(d.rm!==undefined){BK.splice(+d.rm,1);bkSave();previewAll()}
+ else if(d.clear!==undefined){BK=[];bkSave();previewAll()}
+ else if(d.addall!==undefined){M.forEach((m,k)=>{if(BK.some(x=>x.k===k))return;const x=calcDef(k);if(x)bkAdd(k,x.i,x.c,x.r,1)});previewAll()}};
+$('#paper').onchange=e=>{const t=e.target,d=t.dataset;
+ if(d.inc!==undefined){BK[+d.inc].inc=t.checked?1:0;bkSave();previewAll()}
+ else if(d.cover!==undefined){COVER=t.checked;previewAll()}
+ else if(d.compact!==undefined){COMPACT=t.checked;previewAll()}
+ else if(d.cons!==undefined){CONS=t.checked;previewAll()}
+ else if(d.tmp!==undefined){TMP=t.checked;previewAll()}};
+
+
+// ===== Blok Catatan Waktu Intra-CPB (untuk cetak) =====
+let TMP=true;
+function tmBlock(cm){
+ const P1=cm?'p-0.5 text-[9px]':'p-1',B='border border-black '+P1,
+ ck=ms=>ms?new Date(ms).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit',second:'2-digit'}):'________',
+ du=ms=>ms>0?tf(ms)+' ('+fx(ms/60000,1)+' mnt)':'________',
+ row=(l,s,e,d,bold)=>`<tr><td class="${B}">${l}</td><td class="${B} text-center">${s}</td><td class="${B} text-center">${e}</td><td class="${B} text-center ${bold?'font-bold':''}">${d}</td></tr>`,
+ main=k=>{const t=TM[k],ms=tms(k);return row('Lama '+t.l,ck(t.st),t.t0?'berjalan':ck(t.en),du(ms),1)},
+ cp=TM.cp,lg=cp.log||[],run=tms('cp'),n=lg.length+(run>0?1:0),
+ all=lg.map(x=>x.ms).concat(run>0?[run]:[]),
+ avg=all.length?all.reduce((a,b)=>a+b,0)/all.length:0,
+ cpr=lg.map((x,j)=>row('Interval Plegi ke-'+(j+1),ck(x.s),ck(x.e),du(x.ms))).join('')
+  +(run>0?row('Interval Plegi ke-'+(lg.length+1)+(cp.t0?' (berjalan)':' (dijeda)'),ck(cp.st),cp.t0?'berjalan':ck(cp.en),du(run)):'')
+  +(n?'':row('Interval Plegi ke-1','________','________','________')),
+ sum=n?row('Rata-rata interval plegi ('+n+' interval)','','',du(avg),1):'';
+ return `<h3 class="font-bold ${cm?'text-[11px] mt-1':'mt-4'} mb-1">Catatan Waktu Intra-CPB</h3>
+ <table class="w-full border-collapse"><thead><tr><th class="${B} bg-slate-100 text-left">Parameter</th><th class="${B} bg-slate-100">Mulai (jam)</th><th class="${B} bg-slate-100">Selesai (jam)</th><th class="${B} bg-slate-100">Durasi</th></tr></thead><tbody>${main('cpb')}${main('xc')}${cpr}${sum}</tbody></table>
+ <p class="${cm?'text-[8px]':'text-[10px]'} mt-0.5">Dicatat otomatis dari timer; durasi diambil saat pratinjau dibuka. Isi manual bila kolom kosong.${TM.xc.al>0?' Alarm cross-clamp diatur pada '+TM.xc.al+' menit'+(TM.xc.fd?' (telah berbunyi).':'.'):''}</p>`}
+
+// ===== Timer intra-CPB =====
+const TM={cpb:{l:'CPB',ms:0,t0:0,st:0,en:0},xc:{l:'Cross-clamp',ms:0,t0:0,st:0,en:0,al:0,fd:0},cp:{l:'Interval Plegi',ms:0,t0:0,st:0,en:0,log:[]}};
+try{const sv=JSON.parse(localStorage.getItem('perf_tm'));if(sv)for(const k in TM)if(sv[k])Object.assign(TM[k],sv[k])}catch(e){}
+const tms=k=>TM[k].ms+(TM[k].t0?Date.now()-TM[k].t0:0),
+tf=ms=>{const s=Math.floor(ms/1000),p=n=>String(n).padStart(2,'0'),h=Math.floor(s/3600);return(h?h+':':'')+p(Math.floor(s%3600/60))+':'+p(s%60)};
+$('#tbar>div').innerHTML=Object.keys(TM).map(k=>`<div class="flex flex-col sm:flex-row sm:items-center gap-0.5 sm:gap-2"><div class="flex items-center justify-between sm:justify-start gap-1"><span class="text-[11px] text-slate-400 font-semibold truncate">${TM[k].l}</span><button data-tm="${k}" data-a="r" class="text-slate-500 hover:text-slate-200 px-1 text-xs leading-none" title="Reset ${TM[k].l}" aria-label="Reset ${TM[k].l}">↺</button>${k==='xc'?`<button data-tm="xc" data-a="al" id="xal" class="text-slate-400 hover:text-amber-300 px-1 text-[11px] font-bold leading-none" title="Atur alarm cross-clamp" aria-label="Atur alarm cross-clamp"></button>`:''}</div><button data-tm="${k}" data-a="t" class="tmt" aria-label="Start/Pause ${TM[k].l}"><span class="ic text-xs">▶</span><span id="tv_${k}" class="font-mono text-base sm:text-lg font-extrabold tabular-nums"></span></button></div>`).join('');
+// ===== Alarm cross-clamp =====
+let AC=null,almIv=null,almT0=0;
+const audioOn=()=>{try{if(!AC)AC=new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume()}catch(e){}};
+function beep(){if(AC){try{[0,.35,.7].forEach(d=>{const o=AC.createOscillator(),g=AC.createGain();o.type='square';o.frequency.value=d===.35?1040:880;g.gain.setValueAtTime(.0001,AC.currentTime+d);g.gain.exponentialRampToValueAtTime(.35,AC.currentTime+d+.02);g.gain.exponentialRampToValueAtTime(.0001,AC.currentTime+d+.28);o.connect(g);g.connect(AC.destination);o.start(AC.currentTime+d);o.stop(AC.currentTime+d+.3)})}catch(e){}}if(navigator.vibrate)navigator.vibrate([300,150,300])}
+function almStop(){clearInterval(almIv);almIv=null;const b=$('#almb');if(b)b.classList.add('hidden')}
+function almStart(){let b=$('#almb');
+ if(!b){b=document.createElement('div');b.id='almb';b.className='noprint fixed top-14 inset-x-3 z-[60] max-w-md mx-auto rounded-xl bg-rose-700 text-white shadow-2xl border-2 border-rose-300 p-3 flex items-center gap-3';
+  b.innerHTML='<div class="flex-1"><div class="font-extrabold text-base">⏰ ALARM CROSS-CLAMP</div><div id="almt" class="text-sm"></div></div><button id="almx" class="rounded-lg bg-white text-rose-800 font-bold px-4 min-h-[2.75rem]">Matikan</button>';
+  document.body.appendChild(b);$('#almx').onclick=almStop}
+ $('#almt').textContent='Waktu cross-clamp mencapai '+TM.xc.al+' menit ('+tf(tms('xc'))+').';
+ b.classList.remove('hidden');clearInterval(almIv);almT0=Date.now();beep();
+ almIv=setInterval(()=>{if(Date.now()-almT0>120000)almStop();else beep()},2500)}
+function alLbl(){const b=$('#xal');if(b)b.textContent=TM.xc.al>0?'🔔 '+TM.xc.al+"'":'🔕'}
+function tmr(){alLbl();const xt=TM.xc;if(xt.al>0&&xt.t0&&!xt.fd&&tms('xc')>=xt.al*60000){xt.fd=1;try{localStorage.setItem('perf_tm',JSON.stringify(TM))}catch(e){}almStart()}
+ for(const k in TM){const ms=tms(k),el=$('#tv_'+k);el.textContent=tf(ms);el.style.color=(k==='cp'&&TM[k].t0&&ms>=CPA*60000)||(k==='xc'&&TM.xc.al>0&&ms>=TM.xc.al*60000)?'#FB7185':TM[k].t0?'#5EEAD4':'';$('[data-tm="'+k+'"][data-a="t"] .ic').textContent=TM[k].t0?'⏸':'▶'}}
+$('#tbar').onclick=e=>{const b=e.target.closest('[data-tm]');if(!b)return;const k=b.dataset.tm,t=TM[k];audioOn();
+ if(b.dataset.a==='al'){const v=prompt('Alarm cross-clamp berbunyi setelah berapa menit?\n(isi 0 untuk menonaktifkan)',t.al||60);if(v===null)return;
+  const n=parseFloat(String(v).replace(',','.'));if(isNaN(n)||n<0){alert('Masukkan angka menit ≥ 0.');return}
+  t.al=Math.round(n*10)/10;t.fd=t.al>0&&tms('xc')>=t.al*60000?1:0;almStop();
+  try{localStorage.setItem('perf_tm',JSON.stringify(TM))}catch(e){}tmr();return}
+ if(b.dataset.a==='t'){if(t.t0){t.ms+=Date.now()-t.t0;t.t0=0;t.en=Date.now()}else{t.t0=Date.now();if(!t.st)t.st=t.t0;t.en=0}}
+ else{const cur=tms(k);
+  if(k==='cp'){if(cur>0){t.log=t.log||[];t.log.push({s:t.st||Date.now()-cur,e:Date.now(),ms:cur})}}
+  else if(cur>0&&!confirm('Reset timer '+t.l+'? Catatan waktu mulai/selesai akan terhapus.'))return;
+  t.ms=0;t.t0=0;t.st=0;t.en=0;t.fd=0;if(k==='xc')almStop();
+  if(k==='cpb')TM.cp.log=[]}
+ try{localStorage.setItem('perf_tm',JSON.stringify(TM))}catch(e){}tmr()};
+tmr();setInterval(tmr,250);
+
+// ===== Dark mode, stepper, keyboard =====
+const dk=$('#dk'),dkp=()=>{dk.textContent=document.documentElement.classList.contains('dark')?'☀️ Mode Terang':'🌙 Mode OK'};
+dk.onclick=()=>{const d=document.documentElement.classList.toggle('dark');try{localStorage.setItem('perf_dark',d?'1':'0')}catch(e){}dkp()};dkp();
+document.addEventListener('click',e=>{const b=e.target.closest('[data-stp]');if(!b)return;const el=$('#'+b.dataset.stp);let v=num(el.value);if(isNaN(v))v=+b.dataset.b;
+ el.value=Math.max(0,Math.round((v+(+b.dataset.d)*(+b.dataset.s))*100)/100);run()});
+addEventListener('keydown',e=>{const md=$('#modal');
+ if(e.key==='Escape'){if(!md.classList.contains('hidden'))md.classList.add('hidden');else if(cur)location.hash=''}
+ else if(e.key==='Enter'&&cur&&md.classList.contains('hidden')&&!/^(BUTTON|A)$/.test(e.target.tagName)){e.preventDefault();run()}});
+
+addEventListener('hashchange',route);route();
+</script>
+</body>
+</html>
