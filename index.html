@@ -1183,5 +1183,35 @@ addEventListener('keydown',e=>{const md=$('#modal');
 
 addEventListener('hashchange',route);route();
 </script>
+ <script>
+(function(){
+ var LOGO='logo-rsua.png';
+
+ /* ===== Header: logo + Instalasi Anestesi ===== */
+ var L=document.querySelector('header .flex.items-center.gap-3');
+ if(L){
+  L.classList.add('min-w-0');
+  var svg=L.querySelector('svg'),box=L.querySelector('div');
+  if(svg)svg.outerHTML='<span class="flex-none bg-white rounded-lg px-2 py-1 shadow-sm"><img src="'+LOGO+'" alt="Logo UNAIR Rumah Sakit" class="h-8 sm:h-10 w-auto block"></span><span class="hidden sm:block w-px self-stretch bg-slate-600 my-1"></span>';
+  if(box){
+   box.classList.add('min-w-0');
+   box.insertAdjacentHTML('afterbegin','<p class="text-[10px] sm:text-xs font-bold uppercase tracking-widest text-teal-300 leading-tight">Instalasi Anestesi</p>');
+   var a=box.querySelector('a'),sub=box.querySelector('p:last-child');
+   if(a)a.className='block text-lg sm:text-2xl font-extrabold leading-tight truncate';
+   if(sub)sub.className='hidden sm:block text-xs text-slate-300';
+  }
+ }
+
+ /* ===== Kop cetak otomatis di semua lembar cetak ===== */
+ var KOP='<div id="kop-auto" style="display:flex;align-items:center;gap:12px;border-bottom:3px double #000;padding-bottom:6px;margin-bottom:8px"><img src="'+LOGO+'" alt="Logo UNAIR Rumah Sakit" style="height:44px;width:auto"><div style="line-height:1.25"><div style="font-size:15px;font-weight:800">Instalasi Anestesi</div><div style="font-size:11px">UNAIR Rumah Sakit</div></div></div>';
+ var paper=document.getElementById('paper');
+ if(paper)new MutationObserver(function(){
+  if(!paper.firstChild||paper.querySelector('#kop-auto'))return;
+  var np=paper.querySelector('.noprint');
+  if(np&&np.parentNode===paper)np.insertAdjacentHTML('afterend',KOP);
+  else paper.insertAdjacentHTML('afterbegin',KOP);
+ }).observe(paper,{childList:true});
+})();
+</script>
 </body>
 </html>
