@@ -1213,5 +1213,37 @@ addEventListener('hashchange',route);route();
  }).observe(paper,{childList:true});
 })();
 </script>
+ <script>
+(function(){
+ var hb=document.getElementById('hbadge'),
+     dkb=document.getElementById('dk'),
+     hd=document.querySelector('header');
+
+ /* Strip identitas pasien di bawah header */
+ if(hb&&hd){
+  var st=document.createElement('div');
+  st.style.cssText='background:#162033;border-bottom:1px solid #1E293B';
+  hb.className='block max-w-7xl mx-auto px-4 py-1 text-[11px] sm:text-xs font-semibold text-teal-300 truncate';
+  st.appendChild(hb);
+  hd.insertAdjacentElement('afterend',st);
+ }
+
+ /* Tombol terang/gelap: ikon bulat kecil */
+ if(dkb){
+  var nb=dkb.cloneNode(false);
+  nb.id='dk';
+  nb.className='flex-none flex items-center justify-center w-10 h-10 rounded-full bg-slate-800 border border-slate-600 text-base';
+  nb.setAttribute('aria-label','Ganti mode terang/gelap');
+  dkb.parentNode.replaceChild(nb,dkb);
+  var paint=function(){nb.textContent=document.documentElement.classList.contains('dark')?'☀️':'🌙'};
+  nb.onclick=function(){
+   var d=document.documentElement.classList.toggle('dark');
+   try{localStorage.setItem('perf_dark',d?'1':'0')}catch(e){}
+   paint();
+  };
+  paint();
+ }
+})();
+</script>
 </body>
 </html>
