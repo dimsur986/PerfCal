@@ -57,7 +57,7 @@
 <header class="bg-[#0F172A] text-white"><div class="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
  <div class="flex items-center gap-3">
   <svg viewBox="0 0 24 24" class="w-9 h-9 text-teal-400" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>
-  <div><a href="#" class="text-2xl font-extrabold leading-tight">Perfusion Calculator</a><p class="text-xs text-slate-300">Alat bantu hitung perfusi klinis · 17 modul otomatis</p></div>
+  <div><a href="#" class="text-2xl font-extrabold leading-tight">Perfusion Calculator</a><p class="text-xs text-slate-300">Alat bantu hitung perfusi klinis · 18 modul otomatis</p></div>
  </div>
  <div class="flex items-center gap-2"><span id="hbadge" class="hidden md:inline-block text-xs bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-teal-300 font-semibold"></span><button id="dk" class="rounded-lg bg-slate-800 border border-slate-600 px-3 text-xs font-bold min-h-[2.75rem]"></button></div>
 </div></header>
@@ -571,9 +571,28 @@ const M=[
             :`Hct awal sudah memenuhi/melebihi target ${fx(i.thct,1)}%, sehingga tidak diperlukan penambahan darah donor (Vol Req = 0 mL).`)
    };
  }
-}
+},
+
+{t:'Oxygen Delivery (DO₂)',needExtra:true,ic:'M12 3c3 4 6 7 6 11a6 6 0 01-12 0c0-4 3-7 6-11zM9 15a3 3 0 003 3',
+ in:[H,W,HB,{k:'q',l:'Cardiac Output / Blood Flow Rate (Q̇)',u:'lpm',v:4.5,sp:.1},{k:'sa',l:'SaO₂ (Arterial O₂ Saturation)',u:'%',v:99},{k:'pa',l:'PaO₂ (Dissolved O₂ in the blood)',u:'mmHg',v:200}],
+ adv:[BF,{k:'hf',l:"Hüfner's Constant (Hb × SaO₂ ×)",u:'mL O₂/g',v:1.34},{k:'s',l:'O₂ Solubility Coefficient (PaO₂ ×)',u:'mL/dL/mmHg',v:0.003},{k:'do2min',l:'Target DO₂i Minimum (GDP)',u:'mL/min/m²',v:280}],
+ calc:(i,c)=>{
+  if(!(i.q>0))throw Error('Cardiac output / blood flow harus > 0 lpm');
+  if(i.sa<0||i.sa>100)throw Error('SaO₂ harus antara 0–100%');
+  const b=bsa(i.w,i.h,c.f),bound=i.hb*c.hf*i.sa/100,diss=c.s*i.pa,cao2=bound+diss,
+        d=i.q*cao2*10,di=d/b,pd=cao2>0?diss/cao2*100:0,low=di<c.do2min;
+  return{st:low?'warn':'ok',rows:[
+   R('BSA ('+c.f+')',fx(b),'m²'),
+   R('Combined O₂ (Hb × SaO₂ × '+c.hf+')',fx(bound),'mL O₂/dL'),
+   R('Dissolved O₂ (PaO₂ × '+c.s+')',fx(diss,3),'mL O₂/dL'),
+   R('Oxygen Content (CaO₂)',fx(cao2),'mL O₂/dL',1),
+   R('DO₂',fx(d,0),'mL O₂/min',1),
+   R('DO₂i',fx(di,0),'mL O₂/min/m²',1,low),
+   R('Porsi O₂ terlarut',fx(pd,1),'% dari CaO₂')],
+  note:'DO₂ = Q̇ × (Hb × SaO₂ × 1.34 + (PaO₂ × 0.003)) × 10. Faktor ×10 mengonversi mL O₂/dL menjadi mL O₂/L agar sesuai dengan Q̇ dalam L/min. DO₂ ditentukan oleh tiga komponen: cardiac output (Q̇), Hb, dan saturasi arteri (SaO₂). Penurunan DO₂ dapat berasal dari anoksia stagnant (Q̇ ↓), anemic (Hb ↓), atau anoxic (hipoksemia/SaO₂ ↓). '
+   +(low?'Peringatan GDP: DO₂i di bawah ambang kritis ('+c.do2min+' mL/min/m²). Evaluasi BFR, Hb (transfusi/hemokonsentrasi), dan oksigenasi (FiO₂/sweep).':'Target Goal-Directed Perfusion tercapai (DO₂i ≥ '+c.do2min+' mL/min/m²).')}}}
 ];
-'ffbbbbboaobaofabb'.split('').forEach((c,k)=>M[k].cat=c);
+'ffbbbbboaobaofabbo'.split('').forEach((c,k)=>M[k].cat=c);
 
 let cur,ci,last;
 const IC='w-full rounded-lg border-2 border-slate-300 bg-white px-3 py-3 min-h-[3rem] lg:py-2 lg:min-h-[2.5rem] text-base focus:border-teal-600 focus:outline-none';
