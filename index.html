@@ -57,7 +57,7 @@
 <header class="bg-[#0F172A] text-white"><div class="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
  <div class="flex items-center gap-3">
   <svg viewBox="0 0 24 24" class="w-9 h-9 text-teal-400" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>
-  <div><a href="#" class="text-2xl font-extrabold leading-tight">Perfusion Calculator</a><p class="text-xs text-slate-300">Alat bantu hitung perfusi klinis · 18 modul otomatis</p></div>
+  <div><a href="#" class="text-2xl font-extrabold leading-tight">Perfusion Calculator</a><p class="text-xs text-slate-300">Alat bantu hitung perfusi klinis · <span id="modCount">16</span> modul otomatis</p></div>
  </div>
  <div class="flex items-center gap-2"><span id="hbadge" class="hidden md:inline-block text-xs bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-teal-300 font-semibold"></span><button id="dk" class="rounded-lg bg-slate-800 border border-slate-600 px-3 text-xs font-bold min-h-[2.75rem]"></button></div>
 </div></header>
@@ -1136,7 +1136,6 @@ $('#paper').onchange=e=>{const t=e.target,d=t.dataset;
  else if(d.cons!==undefined){CONS=t.checked;previewAll()}
  else if(d.tmp!==undefined){TMP=t.checked;previewAll()}};
 
-
 // ===== Blok Catatan Waktu Intra-CPB (untuk cetak) =====
 let TMP=true;
 function tmBlock(cm){
@@ -1155,6 +1154,44 @@ function tmBlock(cm){
  return `<h3 class="font-bold ${cm?'text-[11px] mt-1':'mt-4'} mb-1">Catatan Waktu Intra-CPB</h3>
  <table class="w-full border-collapse"><thead><tr><th class="${B} bg-slate-100 text-left">Parameter</th><th class="${B} bg-slate-100">Mulai (jam)</th><th class="${B} bg-slate-100">Selesai (jam)</th><th class="${B} bg-slate-100">Durasi</th></tr></thead><tbody>${main('cpb')}${main('xc')}${cpr}${sum}</tbody></table>
  <p class="${cm?'text-[8px]':'text-[10px]'} mt-0.5">Dicatat otomatis dari timer; durasi diambil saat pratinjau dibuka. Isi manual bila kolom kosong.${TM.xc.al>0?' Alarm cross-clamp diatur pada '+TM.xc.al+' menit'+(TM.xc.fd?' (telah berbunyi).':'.'):''}</p>`}
+
+// ===== Dialog Modal Khusus (pengganti prompt alarm) =====
+function askNumberDialog(title, defaultVal, onSubmit){
+  let d=$('#appDlg');
+  if(!d){
+    d=document.createElement('div');
+    d.id='appDlg';
+    d.className='fixed inset-0 z-[70] bg-black/60 flex items-center justify-center p-4';
+    document.body.appendChild(d);
+  }
+  d.innerHTML=`
+    <div class="w-full max-w-sm rounded-2xl bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 p-4 shadow-2xl">
+      <div class="font-extrabold text-base mb-1">${title}</div>
+      <p class="text-xs text-slate-500 mb-3">Isi angka ≥ 0 (isi 0 untuk menonaktifkan).</p>
+      <input id="dlgNumIn" type="text" inputmode="decimal" value="${defaultVal}" class="w-full rounded-lg border-2 border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-950 px-3 py-2 text-base font-bold mb-3">
+      <div class="flex justify-end gap-2">
+        <button type="button" id="dlgCancel" class="rounded-lg bg-slate-200 dark:bg-slate-800 px-3.5 py-2 text-xs font-bold">Batal</button>
+        <button type="button" id="dlgOk" class="rounded-lg bg-teal-700 text-white px-4 py-2 text-xs font-bold">Simpan</button>
+      </div>
+    </div>`;
+  d.classList.remove('hidden');
+  const inp=$('#dlgNumIn');
+  inp.focus(); inp.select();
+  const close=()=>d.classList.add('hidden');
+  $('#dlgCancel').onclick=close;
+  $('#dlgOk').onclick=()=>{
+    const n=parseFloat(String(inp.value).replace(',','.'));
+    if(isNaN(n)||n<0){
+      const errBox=document.createElement('p');
+      errBox.className='text-xs font-bold text-rose-600 mb-2 dlg-err';
+      errBox.textContent='Masukkan angka menit ≥ 0.';
+      if(!d.querySelector('.dlg-err'))inp.insertAdjacentElement('afterend',errBox);
+      return;
+    }
+    close();
+    onSubmit(n);
+  };
+}
 
 // ===== Timer intra-CPB =====
 const TM={cpb:{l:'CPB',ms:0,t0:0,st:0,en:0},xc:{l:'Cross-clamp',ms:0,t0:0,st:0,en:0,al:0,fd:0},cp:{l:'Interval Plegi',ms:0,t0:0,st:0,en:0,log:[]}};
@@ -1178,10 +1215,13 @@ function alLbl(){const b=$('#xal');if(b)b.textContent=TM.xc.al>0?'🔔 '+TM.xc.a
 function tmr(){alLbl();const xt=TM.xc;if(xt.al>0&&xt.t0&&!xt.fd&&tms('xc')>=xt.al*60000){xt.fd=1;try{localStorage.setItem('perf_tm',JSON.stringify(TM))}catch(e){}almStart()}
  for(const k in TM){const ms=tms(k),el=$('#tv_'+k);el.textContent=tf(ms);el.style.color=(k==='cp'&&TM[k].t0&&ms>=CPA*60000)||(k==='xc'&&TM.xc.al>0&&ms>=TM.xc.al*60000)?'#FB7185':TM[k].t0?'#5EEAD4':'';$('[data-tm="'+k+'"][data-a="t"] .ic').textContent=TM[k].t0?'⏸':'▶'}}
 $('#tbar').onclick=e=>{const b=e.target.closest('[data-tm]');if(!b)return;const k=b.dataset.tm,t=TM[k];audioOn();
- if(b.dataset.a==='al'){const v=prompt('Alarm cross-clamp berbunyi setelah berapa menit?\n(isi 0 untuk menonaktifkan)',t.al||60);if(v===null)return;
-  const n=parseFloat(String(v).replace(',','.'));if(isNaN(n)||n<0){alert('Masukkan angka menit ≥ 0.');return}
-  t.al=Math.round(n*10)/10;t.fd=t.al>0&&tms('xc')>=t.al*60000?1:0;almStop();
-  try{localStorage.setItem('perf_tm',JSON.stringify(TM))}catch(e){}tmr();return}
+ if(b.dataset.a==='al'){
+  askNumberDialog('Alarm cross-clamp (menit)',t.al||60,(n)=>{
+   t.al=Math.round(n*10)/10;t.fd=t.al>0&&tms('xc')>=t.al*60000?1:0;almStop();
+   try{localStorage.setItem('perf_tm',JSON.stringify(TM))}catch(e){}tmr();
+  });
+  return;
+ }
  if(b.dataset.a==='t'){if(t.t0){t.ms+=Date.now()-t.t0;t.t0=0;t.en=Date.now()}else{t.t0=Date.now();if(!t.st)t.st=t.t0;t.en=0}}
  else{const cur=tms(k);
   if(k==='cp'){if(cur>0){t.log=t.log||[];t.log.push({s:t.st||Date.now()-cur,e:Date.now(),ms:cur})}}
@@ -1202,9 +1242,28 @@ addEventListener('keydown',e=>{const md=$('#modal');
 
 addEventListener('hashchange',route);route();
 </script>
- <script>
+<script>
 (function(){
  var LOGO='logo-rsua.png';
+
+ // Sinkronkan jumlah modul otomatis dari array M jika tersedia
+ var mc=document.getElementById('modCount');
+ if(mc&&Array.isArray(window.M))mc.textContent=String(window.M.length);
+
+ // Pasang fallback jika logo gagal dimuat agar tidak meninggalkan ikon rusak
+ document.addEventListener('error',function(e){
+  var el=e.target;
+  if(el&&el.tagName==='IMG'&&el.getAttribute('src')===LOGO&&!el.dataset.fb){
+   el.dataset.fb='1';
+   el.style.display='none';
+   if(el.parentElement){
+    var fb=document.createElement('span');
+    fb.textContent='RSUA';
+    fb.className='text-xs font-extrabold text-slate-900 px-1';
+    el.parentElement.appendChild(fb);
+   }
+  }
+ },true);
 
  /* ===== Header: logo + Instalasi Anestesi ===== */
  var L=document.querySelector('header .flex.items-center.gap-3');
@@ -1232,7 +1291,7 @@ addEventListener('hashchange',route);route();
  }).observe(paper,{childList:true});
 })();
 </script>
- <script>
+<script>
 (function(){
  var hb=document.getElementById('hbadge'),
      dkb=document.getElementById('dk'),
